@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import coremark_hardware as physical
 import generate_reports as reports
 import hardware_measure as hardware
-import thesis_artifacts as artifacts
+import report_data
 from campaign_state import file_fingerprint
 from verification.reference_model import CPU
 
@@ -211,9 +211,8 @@ class PhysicalEvidenceTests(unittest.TestCase):
         historical.write_text("architecture,iterations,cycles,instructions,clock_mhz\n"
                               "pipeline,2000,999,900,50\n")
         before = historical.read_bytes()
-        with patch.multiple(artifacts, INPUT_RESULTS=self.results, COREMARK_INPUT_CSV=historical):
-            with patch.object(artifacts, "source_fingerprint", return_value="current"):
-                rows = artifacts.read_coremark_hardware()
+        with patch.object(report_data, "source_fingerprint", return_value="current"):
+            rows = report_data.read_coremark_hardware(self.results)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["cycles"], 100)
         self.assertEqual(rows[0]["coremark_functional_valid"], "True")
@@ -223,10 +222,8 @@ class PhysicalEvidenceTests(unittest.TestCase):
         self.capture()
         shutil.copy2(self.results / "hardware_pipeline_coremark_v2.csv",
                      self.results / "hardware_single_cycle_coremark_v2.csv")
-        with patch.multiple(artifacts, INPUT_RESULTS=self.results,
-                            COREMARK_INPUT_CSV=self.results / "results_coremark.csv"):
-            with patch.object(artifacts, "source_fingerprint", return_value="current"):
-                rows = {row["arch"]: row for row in artifacts.read_coremark_hardware()}
+        with patch.object(report_data, "source_fingerprint", return_value="current"):
+            rows = {row["arch"]: row for row in report_data.read_coremark_hardware(self.results)}
         self.assertEqual(rows["single_cycle"]["coremark_functional_valid"], "False")
         with patch.object(hardware, "COREMARK_ELF", self.elf):
             self.assertFalse(hardware.already_measured_ok("single_cycle", "coremark")[0])
@@ -245,13 +242,12 @@ class PhysicalEvidenceTests(unittest.TestCase):
         manifest = replica / "manifest.json"
         captures = {("pipeline", "coremark", 1): row}
         measurement = dict(arch="pipeline", replica=1, fmax_mhz=50,
-                           **{key: 1 for key in artifacts.RESOURCE_PATTERNS})
-        with patch.object(artifacts, "INPUT_RESULTS", self.results), \
-                patch.object(reports, "source_fingerprint", return_value="current"), \
-                patch.object(reports, "verified", return_value=True):
+                           **{key: 1 for key in report_data.RESOURCE_PATTERNS})
+        with patch.object(reports, "verified", return_value=True):
             for program, mismatched in (("old program", True), (row["elf_sha256"], False)):
                 manifest.write_text(json.dumps({"inputs": {"build/coremark/coremark.elf": program}}))
-                issues = reports.evidence_issues([measurement], [], [], captures, tests_ran=True)
+                issues = reports.evidence_issues(self.results, [measurement], [], [], captures,
+                                                  "current", tests_ran=True)
                 self.assertEqual(any("synthesized workload differs" in issue for issue in issues), mismatched)
 
 

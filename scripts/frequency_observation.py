@@ -335,7 +335,7 @@ def metrics(row: dict) -> dict:
             "instructions_per_second": instructions / seconds}
 
 
-def paired_results(accepted: dict, tie: float) -> tuple[list, dict, bool | None]:
+def paired_results(accepted: dict, tie: float) -> tuple[list, dict]:
     pairs = []
     summaries = {}
     for program in PROGRAMS:
@@ -373,7 +373,6 @@ def paired_results(accepted: dict, tie: float) -> tuple[list, dict, bool | None]
                 frequency_sample_sd_mhz={arch: statistics.stdev(x[f"{arch}_mhz"] for x in group)
                                          if len(group) >= 2 else None
                                          for arch in ("single_cycle", "pipeline")},
-                meets_descriptive_rule=mean - sd > 1 if len(group) == 5 else None,
                 by_architecture={
                     arch: {
                         "clock_mhz": describe([x[f"{arch}_mhz"] for x in group]),
@@ -381,12 +380,11 @@ def paired_results(accepted: dict, tie: float) -> tuple[list, dict, bool | None]
                     } for arch in ("single_cycle", "pipeline")
                 },
             )
-    support = sum(x["meets_descriptive_rule"] for x in summaries.values()) >= 3 if len(pairs) == 25 else None
-    return pairs, summaries, support
+    return pairs, summaries
 
 
 def report(directory: Path, config: dict, state: dict, *, save: bool, verbose=True) -> dict:
-    from thesis_artifacts import parse_fit_summary
+    from report_data import parse_fit_summary
 
     started = perf_counter()
     rows = []
@@ -480,11 +478,10 @@ def report(directory: Path, config: dict, state: dict, *, save: bool, verbose=Tr
         selections.append(summary)
         if verbose:
             print(summary)
-    pairs, summaries, support = paired_results(accepted, config["tie_absolute_speedup"])
+    pairs, summaries = paired_results(accepted, config["tie_absolute_speedup"])
     payload = {
         "campaign_id": config["id"], "generated_at": build.timestamp(), "selections": selections,
         "observations": observations, "paired": pairs, "by_program": summaries,
-        "descriptive_support": support,
         "timing_profile": {
             "report_wall_seconds": round(perf_counter() - started, 3),
             "new_candidates_by_stage": {

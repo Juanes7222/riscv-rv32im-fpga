@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Generate one checked report bundle without modifying measurement inputs."""
+"""Export measured data, LaTeX tables and figures to a checked bundle."""
 
 import argparse
 import csv
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -15,49 +14,40 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
-import collect_results as collector
-import thesis_artifacts as artifacts
+import report_data as data
+import verification_results
 import coremark_hardware as physical
 import measure_benchmarks as benchmark_preparation
 from campaign_state import source_fingerprint, verification_fingerprint
 from replica_manifest import verified
 from measure_replica_campaign import campaign_observations
 from physical_campaign_report import write_physical_results
+from report_checks import check_artifacts
+from thesis_artifacts import generate_artifacts
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "build/reports/latest"
-GENERATOR_FILES = [Path(p) for p in (__file__, artifacts.__file__, collector.__file__,
-                                    physical.__file__, benchmark_preparation.__file__)]
-GENERATOR_FILES += [ROOT / 'scripts/physical_campaign_report.py',
-                    ROOT / 'scripts/measure_physical_repetitions.py',
-                    ROOT / 'scripts/measure_replica_campaign.py',
-                    ROOT / 'scripts/hardware_measure.py']
+GENERATOR_FILES = tuple(ROOT / "scripts" / name for name in (
+    "generate_reports.py", "thesis_artifacts.py", "report_data.py", "report_latex.py",
+    "report_checks.py", "verification_results.py", "campaign_state.py", "replica_manifest.py",
+    "coremark_hardware.py", "measure_benchmarks.py", "physical_campaign_report.py",
+    "measure_physical_repetitions.py", "measure_replica_campaign.py", "hardware_measure.py",
+))
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def configure(results, output, verification):
-    """Keep measurement inputs separate from every generated file."""
-    artifacts.INPUT_RESULTS = results
-    artifacts.RESULTS = output / "results"
-    artifacts.TABLES = output / "thesis/tables"
-    artifacts.FIGURES = output / "thesis/figures/diagrams"
-    artifacts.REPRO = output / "docs"
-    artifacts.COREMARK_INPUT_CSV = results / "results_coremark.csv"
-    artifacts.COREMARK_CSV = artifacts.RESULTS / "results_coremark.csv"
-    artifacts.TIMING_PATHS_TXT = {arch: results / f"timing_paths_{arch}.txt"
-                                  for arch in artifacts.ARCHES}
-    collector.RESULTS_DIR = results
-    collector.VERIF_DIR = verification
+    checksum = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            checksum.update(chunk)
+    return checksum.hexdigest()
 
 
 def input_files(results, verification):
     files = {results / name for name in ("results_benchmarks.csv", "results_coremark.csv",
              "timing_paths_single_cycle.txt", "timing_paths_pipeline.txt", "campaign_state.json")
              if (results / name).is_file()}
-    for arch in artifacts.ARCHES:
+    for arch in data.ARCHES:
         for directory in (results / arch).glob("replica_*"):
             files.update(directory / name for name in ("meta.json", "manifest.json", "fmax.txt", "fit.summary")
                          if (directory / name).is_file())
@@ -95,28 +85,27 @@ def input_files(results, verification):
     return sorted(files)
 
 
-def evidence_issues(replicas, benchmarks, verification, captures, tests_ran=False):
+def evidence_issues(source, replicas, benchmarks, verification, captures, fingerprint, tests_ran=False):
     """Report evidence gaps separately from the correctness of rendered values."""
     issues = []
-    fingerprint = source_fingerprint()
-    state_path = artifacts.INPUT_RESULTS / "campaign_state.json"
+    state_path = source / "campaign_state.json"
     state = json.loads(state_path.read_text()) if state_path.is_file() else {}
     if not tests_ran and state.get("verify", {}).get("inputs", {}).get("sources") != verification_fingerprint():
         issues.append("Verification results lack a matching RTL/test fingerprint")
-    for arch in artifacts.ARCHES:
+    for arch in data.ARCHES:
         rows = [r for r in replicas if r["arch"] == arch]
         if {int(row["replica"]) for row in rows} != set(range(1, 6)):
             issues.append(f"{arch}: characterization requires seeds 1 through 5")
         for row in rows:
-            directory = artifacts.INPUT_RESULTS / arch / f"replica_{row['replica']}"
+            directory = source / arch / f"replica_{row['replica']}"
             if not verified(directory, fingerprint):
                 issues.append(f"{arch}/{directory.name}: provenance unverified or stale")
-            if row["fmax_mhz"] is None or any(row.get(k) is None for k in artifacts.RESOURCE_PATTERNS):
+            if row["fmax_mhz"] is None or any(row.get(k) is None for k in data.RESOURCE_PATTERNS):
                 issues.append(f"{arch}/{directory.name}: missing frequency or resource data")
         tests = [r for r in verification if r["arch"] == arch]
         if not tests:
             issues.append(f"{arch}: no verification results")
-        expected = {suite for group in collector.TEST_SUITES[arch].values() for suite in group}
+        expected = {suite for group in verification_results.TEST_SUITES[arch].values() for suite in group}
         missing = expected - {r["suite"] for r in tests}
         if missing:
             issues.append(f"{arch}: missing verification suites: {', '.join(sorted(missing))}")
@@ -140,13 +129,13 @@ def evidence_issues(replicas, benchmarks, verification, captures, tests_ran=Fals
             issues.append(f"{name}: retirement protocol missing or historical")
         if "coremark" in row["program"].lower() and row.get("coremark_functional_valid") != "True":
             issues.append(f"{name}: functional CRC evidence missing")
-    for arch in artifacts.ARCHES:
+    for arch in data.ARCHES:
         cores = [row for (name, program, _), row in captures.items()
                  if name == arch and program == 'coremark']
         if not cores:
             continue
         for replica in (r for r in replicas if r["arch"] == arch):
-            directory = artifacts.INPUT_RESULTS / arch / f"replica_{replica['replica']}"
+            directory = source / arch / f"replica_{replica['replica']}"
             path = directory / "manifest.json"
             if path.is_file():
                 manifest = json.loads(path.read_text())
@@ -157,52 +146,8 @@ def evidence_issues(replicas, benchmarks, verification, captures, tests_ran=Fals
     return issues
 
 
-def write_report(output, replicas, benchmarks, verification, issues, captures, physical_issues):
-    stats = artifacts.replica_stats(replicas)
-    metrics = artifacts.benchmark_metrics(benchmarks, stats)
-    lines = ["# Resultados de la campaña", "",
-             "Estado: **diagnóstico; evidencia incompleta o histórica**." if issues else
-             "Estado: evidencia de entrada comprobada para este informe.", "",
-             "Las frecuencias de síntesis producen proyecciones de rendimiento. "
-             "Las pruebas ejecutadas delimitan el alcance funcional y no "
-             "acreditan conformidad exhaustiva con la ISA.", "",
-             "## Verificación", "", "| Arquitectura | Aprobadas | Fallos/errores | Total |",
-             "|---|---:|---:|---:|"]
-    for arch in artifacts.ARCHES:
-        rows = [r for r in verification if r["arch"] == arch]
-        lines.append(f"| {arch} | {sum(r['passed'] for r in rows)} | "
-                     f"{sum(r['failed'] + r['errors'] for r in rows)} | {sum(r['total'] for r in rows)} |")
-    lines += ["", "## Síntesis por réplicas", "",
-              "| Arquitectura | Réplicas con Fmax | Fmax media (MHz) | ALM media |",
-              "|---|---:|---:|---:|"]
-    for arch in artifacts.ARCHES:
-        frequency, alms = stats[arch]["fmax"], stats[arch]["alms"]
-        lines.append(f"| {arch} | {frequency['n'] if frequency else 0} | "
-                     f"{artifacts.fmt(frequency['mean']) if frequency else '---'} | "
-                     f"{artifacts.fmt(alms['mean']) if alms else '---'} |")
-    lines += ["", "## Comparación temporal proyectada", "",
-              "Media de cocientes de duración pareados por semilla; "
-              "la dispersión es descriptiva.", "",
-              "| Programa | Speedup temporal medio | Desviación muestral |",
-              "|---|---:|---:|"]
-    for metric in metrics:
-        speedup = metric.get("speedup")
-        lines.append(f"| {metric['program']} | {artifacts.fmt(speedup['mean'], 4) if speedup else '---'} | "
-                     f"{artifacts.fmt(speedup['std'], 4) if speedup else '---'} |")
-    lines += write_physical_results(output, captures, physical_issues)
-    lines += ["", "## Evidencia pendiente", ""]
-    lines += [f"- {issue}" for issue in issues] or ["Sin incidencias detectadas por estas comprobaciones."]
-    lines += ["", "## Archivos", "", "- `results/`: datos y resúmenes usados en este informe.",
-              "- `thesis/tables/`: tablas LaTeX.",
-              "- `thesis/figures/diagrams/`: figuras pgfplots y fuentes standalone.",
-              "- `manifest.json`: hashes de entradas y salidas.", "",
-              "Los capítulos y PDF de ProyectoGrado requieren incorporar estos archivos; "
-              "este comando conserva el documento existente.", ""]
-    (output / "report.md").write_text("\n".join(lines))
-
-
-def standalone_figures(render, compiler):
-    for path in artifacts.FIGURES.glob("*.tex"):
+def standalone_figures(figures, render, compiler):
+    for path in sorted(figures.glob("*.tex")):
         if path.name.endswith("_standalone.tex"):
             continue
         match = re.search(r"(\\begin\{tikzpicture\}.*?\\end\{tikzpicture\})", path.read_text(), re.S)
@@ -224,14 +169,22 @@ def standalone_figures(render, compiler):
                 raise RuntimeError(f"Figure compilation failed: {standalone}\n{result.stdout[-3500:]}")
 
 
-def check_manifest(output):
+def check_manifest(output, source, verification):
     manifest = json.loads((output / "manifest.json").read_text())
     for name, expected in manifest["outputs"].items():
         if not (output / name).is_file() or digest(output / name) != expected:
             raise ValueError(f"Changed or missing output: {name}")
+    check_input_paths(manifest["inputs"], source, verification)
     for name, expected in manifest["inputs"].items():
         if not Path(name).is_file() or digest(Path(name)) != expected:
             raise ValueError(f"Report input changed: {name}")
+
+
+def check_input_paths(inputs, source, verification):
+    current = {str(path) for path in input_files(source, verification)}
+    changed = current.symmetric_difference(inputs)
+    if changed:
+        raise ValueError("Input files added or removed: " + ", ".join(sorted(changed)))
 
 
 def main(argv=None):
@@ -246,40 +199,46 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     source, output = args.results_dir.resolve(), args.output_dir.resolve()
-    if source == output or source in output.parents or output in source.parents:
-        parser.error("Report output must be separate from measurement inputs")
-    if args.run_tests and (source != ROOT / "results" or args.verification_dir.resolve() != ROOT / "verification/cocotb"):
+    verification_dir = args.verification_dir.resolve()
+    for input_dir in (source, verification_dir):
+        if input_dir.is_relative_to(output) or output.is_relative_to(input_dir):
+            parser.error("Output must be separate from the measurements and verification XML")
+    if args.run_tests and (source != ROOT / "results" or verification_dir != ROOT / "verification/cocotb"):
         parser.error("--run-tests uses the repository verification and results directories")
     try:
         if args.check:
-            configure(source, output, args.verification_dir.resolve())
-            check_manifest(output)
-            return artifacts.check_artifacts()
-        generator_files = GENERATOR_FILES
-        generator_hashes = {str(p): digest(p) for p in generator_files}
-        tests_ok = collector.run_all_tests() if args.run_tests else True
+            check_manifest(output, source, verification_dir)
+            return check_artifacts(output)
+        if output.exists() and any(output.iterdir()):
+            manifest_path = output / "manifest.json"
+            if not manifest_path.is_file():
+                raise ValueError(f"Output already contains files outside a generated bundle: {output}")
+            previous_manifest = json.loads(manifest_path.read_text())
+            if previous_manifest.get("schema") != 1 or "outputs" not in previous_manifest:
+                raise ValueError(f"Output already contains a different artifact bundle: {output}")
+        generator_hashes = {str(p): digest(p) for p in GENERATOR_FILES}
+        tests_ok = verification_results.run_all_tests() if args.run_tests else True
         if any(digest(Path(name)) != expected for name, expected in generator_hashes.items()):
             raise ValueError("Generator sources changed while tests were running")
-        configure(source, output, args.verification_dir.resolve())
-        inputs = {str(p): digest(p) for p in input_files(source, collector.VERIF_DIR)}
-        replicas = artifacts.collect_replicas()
-        benchmarks = artifacts.read_benchmarks()
-        verification = artifacts.read_verification()
-        captures, physical_issues = campaign_observations(source, source_fingerprint())
-        issues = evidence_issues(replicas, benchmarks, verification, captures,
+        inputs = {str(p): digest(p) for p in input_files(source, verification_dir)}
+        replicas = data.collect_replicas(source)
+        benchmarks = data.read_benchmarks(source)
+        verification = verification_results.read_verification(source, verification_dir)
+        fingerprint = source_fingerprint()
+        captures, physical_issues = campaign_observations(source, fingerprint)
+        issues = evidence_issues(source, replicas, benchmarks, verification, captures, fingerprint,
                                  tests_ran=args.run_tests and tests_ok) + physical_issues
         if args.strict and issues:
             raise ValueError("Evidence is not ready for a validated report:\n" + "\n".join(issues))
         output.parent.mkdir(parents=True, exist_ok=True)
         staging = Path(tempfile.mkdtemp(prefix=f".{output.name}-", dir=output.parent))
         try:
-            configure(source, staging, args.verification_dir.resolve())
-            artifacts.RESULTS.mkdir(parents=True)
-            artifacts.generate_artifacts()
-            if artifacts.check_artifacts():
+            generate_artifacts(source, staging, replicas, benchmarks, verification)
+            if check_artifacts(staging):
                 raise ValueError("Generated tables or figures failed consistency checks")
-            standalone_figures(args.render, args.compiler)
-            write_report(staging, replicas, benchmarks, verification, issues, captures, physical_issues)
+            standalone_figures(staging / "thesis/figures/diagrams", args.render, args.compiler)
+            write_physical_results(staging, captures, physical_issues)
+            check_input_paths(inputs, source, verification_dir)
             for name, expected in inputs.items():
                 if digest(Path(name)) != expected:
                     raise ValueError(f"Input changed during generation: {name}")
@@ -302,8 +261,7 @@ def main(argv=None):
         finally:
             if staging.exists():
                 shutil.rmtree(staging)
-        configure(source, output, args.verification_dir.resolve())
-        print(f"Report: {output / 'report.md'} ({manifest['status']})")
+        print(f"Tables, figures and data: {output} ({manifest['status']})")
         return 0 if tests_ok and not any(r["failed"] or r["errors"] for r in verification) else 1
     except (OSError, ValueError, KeyError, RuntimeError, ZeroDivisionError, ET.ParseError) as error:
         print(f"Report generation failed: {error}", file=sys.stderr)

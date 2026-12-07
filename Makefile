@@ -46,6 +46,7 @@ endif
 REPORT_DIR ?= build/reports/latest
 VGA_TIMING_DIR ?= build/vga_timing/$(ARCH)
 REPORT_FLAGS ?= --render
+CAMPAIGN_REPORT_ARGS = --report-dir "$(abspath $(REPORT_DIR))" $(if $(filter --render,$(REPORT_FLAGS)),,--no-render)
 
 # Screen console artifacts.  The .mif carries the memory dump of the program
 # that is loaded, so it is regenerated whenever the memory image changes.
@@ -502,8 +503,8 @@ preflight:
 
 .PHONY: thesis
 thesis:
-	@echo "[thesis] Automated campaign and preliminary report; physical evidence may remain pending"
-	@PATH="$(VENV_BIN):$$PATH" $(VENV_PY) scripts/run_experiment.py --report-mode diagnostic $(if $(FORCE),--force,)
+	@echo "[thesis] Automated campaign and diagnostic artifacts"
+	@PATH="$(VENV_BIN):$$PATH" $(VENV_PY) scripts/run_experiment.py --report-mode diagnostic $(CAMPAIGN_REPORT_ARGS) $(if $(FORCE),--force,)
 	@$(MAKE) --no-print-directory check-artifacts
 
 # Same campaign without the synthesis replicas: it reuses the replicas that
@@ -512,18 +513,18 @@ thesis:
 thesis-quick:
 	@echo "[thesis] Experimental campaign without the synthesis replicas"
 	@PATH="$(VENV_BIN):$$PATH" $(VENV_PY) scripts/run_experiment.py \
-		--stages preflight verify benchmarks artifacts --report-mode diagnostic $(if $(FORCE),--force,)
+		--stages preflight verify benchmarks artifacts --report-mode diagnostic $(CAMPAIGN_REPORT_ARGS) $(if $(FORCE),--force,)
 	@$(MAKE) --no-print-directory check-artifacts
 
 # The whole experimental campaign in one command.  The automated stages are
 # incremental: synthesis replicas, cocotb suites and benchmarks are skipped
 # when their RTL, tests or ELF did not change. Hardware measurements
-# follow the preliminary report because they need the DE1-SoC and a value
+# follow the automated artifacts because they need the DE1-SoC and a value
 # read from the VGA console. Strict publication runs after physical capture.
 # FORCE=1 refreshes automated evidence; verified physical seeds are resumable.
 .PHONY: full-campaign
 full-campaign:
-	@python3 verification/test_vga_timing.py
+	@$(VENV_PY) verification/test_vga_timing.py
 	@$(MAKE) --no-print-directory verify-timing
 	@$(MAKE) --no-print-directory thesis FORCE=$(FORCE)
 	@$(MAKE) --no-print-directory verify-coremark
@@ -535,7 +536,7 @@ full-campaign:
 .PHONY: validate-campaign
 validate-campaign:
 	@echo "[thesis] Validating campaign evidence after physical measurements..."
-	@$(VENV_PY) scripts/generate_reports.py --strict --render --output-dir "$(abspath $(REPORT_DIR))"
+	@$(VENV_PY) scripts/generate_reports.py --strict --output-dir "$(abspath $(REPORT_DIR))" $(REPORT_FLAGS)
 	@$(MAKE) --no-print-directory check-artifacts
 
 
@@ -648,8 +649,8 @@ help:
 	@echo "  verify-coremark    CoreMark smoke test in simulation (both architectures)"
 	@echo ""
 	@echo "Results"
-	@echo "  report             Run tests, then generate checked report, tables and PDF figures"
-	@echo "  report-quick       Generate the same report bundle from existing results"
+	@echo "  report             Run tests, then export data, LaTeX tables and figures"
+	@echo "  report-quick       Export data, LaTeX tables and figures from existing results"
 	@echo "  results            Show Fmax per replica for ARCH"
 	@echo "  results-all        Show Fmax for both architectures"
 	@echo "  status             Show build and replica status for all archs"
@@ -684,8 +685,8 @@ help:
 	@echo "  frequency-jtag     List the FPGA programming chain"
 	@echo "  frequency-test     Run frequency campaign regression tests"
 	@echo "                     Incremental; FORCE=1 redoes all measurements."
-	@echo "  validate-campaign  Require complete evidence and regenerate the final report"
-	@echo "  check-artifacts    Check report hashes and recompute metrics, tables and figures"
+	@echo "  validate-campaign  Require complete evidence and regenerate the artifacts"
+	@echo "  check-artifacts    Check hashes and recompute metrics, tables and figures"
 	@echo "  hardware-status    Show pending hardware measurements"
 	@echo "  vga-timing         Check a current fit and sweep hypothetical VGA board loads/skew"
 	@echo "                     Use a new VGA_TIMING_DIR for each diagnostic run."

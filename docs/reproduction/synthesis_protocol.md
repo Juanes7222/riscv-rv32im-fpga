@@ -1,6 +1,6 @@
 # Protocolo de síntesis
 
-<!-- Generado por scripts/thesis_artifacts.py. -->
+> Protocolo de la campaña archivada. [Flujo de reproducción vigente](report_generation.md)
 
 ## 1. Parámetros de la síntesis
 

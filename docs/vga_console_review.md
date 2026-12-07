@@ -285,10 +285,10 @@ template must fit the 720p60 text screen exactly; trim it or the content is
 lost.
 ```
 
-### `scripts/trim_screen_templates.py` — the template trim
+### Template trim
 
-A one-shot script that trims `scripts/RiscVScreenV3.xlsx` to 160×45. It is
-idempotent from the pristine template in git.
+A one-time migration resized `scripts/RiscVScreenV3.xlsx` to 160×45.
+The committed workbook contains the migrated templates.
 
 *Single-cycle*: the prose block and the three tables move up one row so the
 table's closing border lands on the last visible row; the `Clock cycles` box

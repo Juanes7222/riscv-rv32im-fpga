@@ -1,152 +1,86 @@
-# Generación de reportes, tablas y figuras
+# Datos, tablas y gráficas reproducibles
 
-El punto de entrada es `scripts/generate_reports.py`. Reutiliza los lectores
-de `collect_results.py` y los cálculos y renderizadores de
-`thesis_artifacts.py`. El Makefile ejecuta el mismo flujo en ambos casos:
+Desde el entorno preparado con [la guía de instalación](../getting_started.md),
+los objetivos del Makefile permiten repetir la campaña o reutilizar sus mediciones.
 
-```sh
-make report          # ejecuta las suites y genera el informe
-make report-quick    # genera el informe con los archivos disponibles
-make check-artifacts # comprueba entradas, métricas, tablas y figuras
-```
-
-El resultado se publica en `build/reports/latest/`:
-
-| Ruta | Contenido |
+| Comando | Uso |
 |---|---|
-| `report.md` | Resumen de verificación, síntesis y comparación temporal; incidencias de evidencia |
-| `results/` | Contadores originales usados y CSV derivados, incluida verificación |
-| `thesis/tables/` | Tablas LaTeX generadas |
-| `thesis/figures/diagrams/` | Figuras pgfplots, fuentes standalone y PDF |
-| `manifest.json` | Estado del informe y hashes de entradas y salidas |
+| `make thesis` | Sintetiza las cinco semillas por arquitectura, ejecuta las pruebas y los benchmarks, y exporta los artefactos en modo diagnóstico. |
+| `make thesis-quick` | Repite la verificación y los benchmarks, reutilizando las réplicas guardadas. |
+| `make full-campaign` | Añade la validación de CoreMark, la captura en la DE1-SoC y la comprobación estricta de la evidencia. |
+| `make report` | Ejecuta las suites de cocotb y exporta los artefactos con las mediciones guardadas. |
+| `make report-quick` | Exporta con los datos disponibles, sin sintetizar, simular ni acceder a la placa. |
+| `make check-artifacts` | Comprueba los hashes y recalcula las métricas a partir de los CSV publicados. |
 
-`REPORT_DIR` permite elegir otra carpeta de salida. Por defecto, ambos comandos
-compilan las cinco figuras con `pdflatex.exe` en WSL o `pdflatex` en Linux.
-Se requiere una instalación TeX con pgfplots, standalone, siunitx y lmodern.
-Para generar únicamente CSV y fuentes LaTeX:
+`make thesis FORCE=1` repite la síntesis, las pruebas y los benchmarks
+aunque haya resultados guardados. Las capturas de placa se reanudan por
+semilla. [Protocolo de captura física](coremark_physical_crc.md)
 
-```sh
-make report-quick REPORT_FLAGS=
-```
+La salida predeterminada es `build/reports/latest/`. En `thesis/tables/` se
+guardan las tablas listas para `\input`. En `thesis/figures/diagrams/` se
+guardan las figuras PGFPlots, sus fuentes independientes y, si se activa
+la compilación, sus PDF. Las tablas emplean `booktabs`, `float`, `siunitx`, `graphicx` y `xcolor`.
+Las gráficas usan PGFPlots 1.18. El compilador predeterminado es `pdflatex`
+si está disponible, o `pdflatex.exe` en WSL. También utiliza `standalone`
+y `lmodern` para las figuras independientes.
 
-## Entradas y separación de responsabilidades
+Los CSV bajo `results/` conservan los contadores y las métricas derivadas.
+`manifest.json` registra el estado, las incidencias de evidencia y los hashes
+de las entradas y salidas. El texto del manuscrito se redacta por separado.
 
-- La verificación se obtiene de los XML de `verification/cocotb`. Un XML
-  reciente, incluso fallido, tiene prioridad sobre una copia archivada. Las
-  suites adicionales no se descartan por no estar en una lista de presentación.
-- La síntesis comparativa se calcula con las réplicas de `results/<arch>/`.
-  No se mezclan sus medias de frecuencia con los recursos de otra compilación.
-- Los ciclos e instrucciones proceden de `results/results_benchmarks.csv`.
-  CPI, IPC y rendimiento se recalculan con los enteros originales. El speedup
-  temporal empareja semillas presentes en ambas arquitecturas.
-- CoreMark usa la última lectura de `results/hardware_<arch>_coremark_v2.csv`
-  por arquitectura. Si no existe, conserva la fila histórica de
-  `results/results_coremark.csv`, marcada sin validación física acreditada.
-  El generador no reescribe estas entradas.
-- Los reportes exportados de caminos críticos son opcionales y deben
-  identificarse con su implementación; una coincidencia de frecuencia no
-  demuestra por sí sola su procedencia.
-
-`collect_results.py` sigue disponible para diagnóstico independiente de los
-proyectos de Quartus. Su CSV de la compilación de referencia se llama ahora
-`results_synthesis_latest.csv`, para distinguirlo de una síntesis de campaña.
-El comando `scripts/thesis_artifacts.py` delega en el generador unificado y
-acepta sus mismos argumentos.
-
-## Comprobaciones antes de publicar
-
-La generación se hace en una carpeta temporal. Antes de sustituir el informe
-anterior se comprueban los cálculos desde los contadores y réplicas, su
-correspondencia con las tablas y figuras y, cuando se solicita, la compilación
-real de los PDF. También se comprueba que las entradas no hayan cambiado
-durante el proceso. Si falla algo, se conserva el informe anterior. Cada
-sustitución correcta mantiene una copia `latest.previous-*`.
-
-Los valores ausentes se muestran como ausentes: no se dibujan como recursos
-o rendimiento igual a cero. Un benchmark fallido o sin instrucciones válidas
-no participa en throughput ni speedup. Sus contadores y estado permanecen
-visibles para diagnóstico. Las tablas opcionales desaparecen de la nueva
-salida cuando ya no existe su entrada.
-
-`make check-artifacts` verifica los hashes y vuelve a comprobar las métricas.
-Cambiar las entradas después de generar el informe lo invalida. No basta con
-que un número incorrecto se repita de forma consistente en CSV y figura.
-
-## Estado diagnóstico y uso en la tesis
-
-Un paquete puede ser numéricamente coherente y seguir teniendo evidencia
-incompleta. Por eso el manifiesto y el informe enumeran réplicas sin procedencia
-verificable, ventanas de retiro históricas, suites ausentes y CRC pendientes.
-Las métricas basadas en frecuencia máxima se identifican como proyecciones.
-
-Para rechazar esa evidencia antes de generar un informe de campaña:
+Para exportar sin instalar LaTeX, elige una carpeta separada de las mediciones.
 
 ```sh
-.venv/bin/python3 scripts/generate_reports.py --strict --render
+make report-quick REPORT_FLAGS= REPORT_DIR=build/reports/mi-campaña
+make check-artifacts REPORT_DIR=build/reports/mi-campaña
 ```
 
-La etapa `artifacts` de `run_experiment.py` utiliza este modo por defecto.
-`--report-mode diagnostic` permite solicitar explícitamente un informe
-preliminar que enumere la evidencia pendiente. Un fallo de pruebas, de cálculo
-o de compilación sigue siendo un error en ambos modos.
+Para usar los CSV, réplicas y XML de otra ejecución, indica sus directorios al
+generar y comprobar el paquete.
 
-## Orden de la campaña y CRC físicos pendientes
+```sh
+.venv/bin/python3 scripts/generate_reports.py \
+  --results-dir /ruta/mediciones --verification-dir /ruta/cocotb \
+  --output-dir build/reports/mis-datos
 
-`make thesis` y `make thesis-quick` generan un paquete preliminar. Que terminen
-correctamente acredita la ejecución automatizada y la consistencia de sus
-artefactos; el estado del informe indica si falta evidencia experimental.
+.venv/bin/python3 scripts/generate_reports.py --check \
+  --results-dir /ruta/mediciones --verification-dir /ruta/cocotb \
+  --output-dir build/reports/mis-datos
+```
 
-`make full-campaign` ejecuta, en este orden:
+## Procedencia de los datos
 
-1. La campaña automatizada y el informe preliminar.
-2. La comprobación de CoreMark de `verify-coremark`.
-3. Las mediciones físicas pendientes.
-4. `make validate-campaign`: generación estricta del informe y comprobación de
-   sus artefactos.
+- Los XML recientes de `verification/cocotb/` tienen prioridad sobre los
+  XML archivados. Los resultados de smoke tests de CoreMark se guardan aparte
+  en `results/coremark_smoke_<arch>.xml`.
+- Los directorios `results/<arch>/replica_<semilla>/` aportan Fmax y recursos
+  de la misma implementación. La aceleración temporal empareja las semillas
+  presentes en ambas arquitecturas. El rendimiento calculado a Fmax es una
+  proyección.
+- `results/results_benchmarks.csv` aporta los ciclos e instrucciones retiradas.
+  El generador recalcula CPI e IPC desde esos enteros. Los benchmarks fallidos
+  conservan sus contadores y su estado en el paquete. El throughput y la
+  aceleración usan las ejecuciones válidas.
+- CoreMark usa la última captura de `results/hardware_<arch>_coremark_v2.csv`.
+  Cuando falta esa captura, la fila histórica de `results/results_coremark.csv`
+  se muestra con el estado de validación correspondiente.
+  [Captura y validación CRC de CoreMark](coremark_physical_crc.md)
+- Las tablas de caminos críticos usan los informes opcionales
+  `results/timing_paths_<arch>.txt` y deben citar la implementación a la que
+  corresponde cada informe.
 
-Los smoke tests conservan sus XML en `results/coremark_smoke_<arch>.xml`, sin
-sobrescribir los `verification/cocotb/<arch>/results.xml` de las suites ISA.
+La generación verifica las entradas, las salidas y la compilación solicitada
+en un directorio temporal. Si se detecta un fallo en esa fase, se conserva el
+paquete anterior. Una publicación correcta guarda la versión anterior como
+`latest.previous-*` cuando se usa el destino predeterminado.
 
-La validación estricta se hace después de la captura física. Antes se exigían
-los CRC físicos dentro de `thesis`, lo que impedía llegar a la etapa que mide
-la FPGA. El nuevo orden no convierte un CRC simulado en evidencia física ni
-marca automáticamente como validadas las lecturas de contadores.
-
-El capturador `hardware_measure.py` recoge ciclos, instrucciones y, para
-CoreMark, el resultado de las comprobaciones CRC conservado en x5/t0. El método
-`crc-gated-t0-v1` y sus límites se describen en [captura de CoreMark](coremark_physical_crc.md).
-Una lectura sin ese estado sigue como `terminated-unvalidated`; una lectura
-de fallo no se convierte en éxito. El informe comprueba la observación, los
-archivos archivados y sus hashes; escribir únicamente
-`coremark_functional_valid=True` en un CSV no basta. Las réplicas deben haberse
-sintetizado con el mismo ELF de la ejecución física.
-
-Para regenerar las tablas y figuras disponibles sin repetir síntesis ni
-simulaciones, usar `make report-quick`. Una vez registrada toda la evidencia,
-`make validate-campaign` repite únicamente la comprobación final.
-
-Los capítulos de `ProyectoGrado` contienen tablas y figuras propias: generar
-este paquete no actualiza automáticamente toda su prosa ni sus tablas
-incrustadas. Debe incorporarse la campaña seleccionada y revisar las
-afirmaciones del capítulo. Para la Figura 6.2 se aplicó la fuente standalone
-de recursos y su PDF al documento, conservando los valores históricos.
-
-La gráfica de recursos presenta ALM y registros; RAM, DSP, memoria y pines
-permanecen en su tabla. Las barras tienen espacio lateral explícito y margen
-superior para sus valores. Las figuras por benchmark rotan las etiquetas
-largas para evitar solapamientos.
+`make validate-campaign` exige evidencia completa y vigente después de las
+capturas físicas. El modo diagnóstico permite exportar las mediciones
+disponibles y revisar las incidencias en `manifest.json`.
 
 ## Pruebas de los generadores
 
 ```sh
-.venv/bin/python3 -m unittest \
-  verification/test_report_generation.py \
-  verification/test_campaign_integrity.py \
-  verification/test_campaign_order.py \
-  verification/test_coremark_hardware.py
+make frequency-test
+.venv/bin/python3 -m unittest verification.test_campaign_integrity verification.test_campaign_order
 ```
-
-Cubren selección de XML reciente, conservación de entradas, rechazo de
-duplicados, fallos con cero instrucciones, recursos ausentes y DSP realmente
-igual a cero, réplicas con huecos, eliminación de tablas opcionales obsoletas,
-fallos de compilación, publicación y detección de resúmenes alterados.

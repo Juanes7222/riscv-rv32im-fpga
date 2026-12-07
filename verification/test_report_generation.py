@@ -13,9 +13,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-import collect_results as collector
+import verification_results as collector
 import generate_reports as reports
-import thesis_artifacts as artifacts
+from report_checks import derived_metric_problems, parse_tex_rows
 
 
 class ReportGenerationTests(unittest.TestCase):
@@ -25,12 +25,6 @@ class ReportGenerationTests(unittest.TestCase):
         root = Path(self.temporary.name)
         self.raw, self.verification, self.output = root / "measurements", root / "verification", root / "report"
         self.raw.mkdir()
-        for module, names in ((artifacts, ("RESULTS", "INPUT_RESULTS", "TABLES", "FIGURES", "REPRO",
-                                           "COREMARK_CSV", "COREMARK_INPUT_CSV", "TIMING_PATHS_TXT")),
-                              (collector, ("RESULTS_DIR", "VERIF_DIR"))):
-            replacement = patch.multiple(module, **{name: getattr(module, name) for name in names})
-            replacement.start()
-            self.addCleanup(replacement.stop)
         for name in ("common", "single_cycle", "pipeline"):
             path = self.verification / name / "results.xml"
             path.parent.mkdir(parents=True)
@@ -67,7 +61,13 @@ class ReportGenerationTests(unittest.TestCase):
         self.assertEqual(before, {str(p): p.read_bytes() for p in self.raw.rglob("*") if p.is_file()})
         self.assertTrue((self.output / "results/results_verification.csv").is_file())
         self.assertEqual(self.generate("--check"), 0)
-        self.assertIn("diagnostic", (self.output / "manifest.json").read_text())
+        manifest = json.loads((self.output / "manifest.json").read_text())
+        self.assertEqual(manifest["status"], "diagnostic")
+        self.assertTrue(manifest["issues"])
+        self.assertFalse(any(self.output.rglob("*.md")))
+        self.assertNotIn("verdict", (self.output / "results/results_benchmarks_summary.csv").read_text())
+        speedup = parse_tex_rows(self.output / "thesis/tables/speedup.tex")
+        self.assertEqual(len(speedup[0]), 4)
 
     def test_fresh_failure_overrides_archived_success(self):
         (self.raw / "verification_pipeline.xml").write_text(
@@ -90,7 +90,7 @@ class ReportGenerationTests(unittest.TestCase):
         self.benchmarks[1].update(result="timeout", instr_retired=0)
         self.write_benchmarks()
         self.assertEqual(self.generate(), 0)
-        rows = artifacts.parse_tex_rows(self.output / "thesis/tables/benchmarks.tex")
+        rows = parse_tex_rows(self.output / "thesis/tables/benchmarks.tex")
         self.assertTrue(all(len(row) == 8 for row in rows))
         self.assertEqual(self.generate("--check"), 0)
 
@@ -106,9 +106,9 @@ class ReportGenerationTests(unittest.TestCase):
 
     def test_strict_rejection_preserves_previous_report(self):
         self.assertEqual(self.generate(), 0)
-        before = (self.output / "report.md").read_bytes()
+        before = (self.output / "manifest.json").read_bytes()
         self.assertEqual(self.generate("--strict"), 1)
-        self.assertEqual((self.output / "report.md").read_bytes(), before)
+        self.assertEqual((self.output / "manifest.json").read_bytes(), before)
 
     def test_render_failure_does_not_publish_partial_outputs(self):
         self.assertEqual(self.generate(), 0)
@@ -123,12 +123,28 @@ class ReportGenerationTests(unittest.TestCase):
         self.write_benchmarks()
         self.assertEqual(self.generate("--check"), 1)
 
+    def test_new_verification_input_invalidates_report(self):
+        live = self.verification / "pipeline/results.xml"
+        archived = self.raw / "verification_pipeline.xml"
+        archived.write_bytes(live.read_bytes())
+        live.unlink()
+        self.assertEqual(self.generate(), 0)
+        live.write_bytes(archived.read_bytes())
+        self.assertEqual(self.generate("--check"), 1)
+
+    def test_output_directory_with_manual_files_is_preserved(self):
+        self.output.mkdir()
+        chapter = self.output / "chapter.tex"
+        chapter.write_text("Hand-written chapter")
+        self.assertEqual(self.generate(), 1)
+        self.assertEqual(chapter.read_text(), "Hand-written chapter")
+
     def test_metrics_check_rejects_wrong_summary_even_without_plot_changes(self):
         self.assertEqual(self.generate(), 0)
         path = self.output / "results/results_benchmarks_summary.csv"
         content = path.read_text().replace("1.0000", "9.0000")
         path.write_text(content)
-        self.assertTrue(artifacts.derived_metric_problems())
+        self.assertTrue(derived_metric_problems(self.output / "results"))
 
     def test_duplicate_benchmark_rows_are_rejected(self):
         self.benchmarks.append(dict(self.benchmarks[0]))
@@ -147,7 +163,7 @@ class ReportGenerationTests(unittest.TestCase):
         replica.rename(replica.with_name("replica_3"))
         (replica.with_name("replica_3") / "meta.json").write_text('{"seed": 3}')
         self.assertEqual(self.generate(), 0)
-        rows = artifacts.parse_tex_rows(self.output / "thesis/tables/fmax_replicas.tex")
+        rows = parse_tex_rows(self.output / "thesis/tables/fmax_replicas.tex")
         self.assertEqual(rows[1], ["2", "42.00", r"\textemdash"])
         self.assertEqual(rows[2], ["3", r"\textemdash", "52.00"])
 
@@ -180,7 +196,7 @@ class ReportGenerationTests(unittest.TestCase):
         self.write_benchmarks()
         self.assertEqual(self.generate(), 0)
         self.assertIn("0.0285", (self.output / "results/results_benchmarks_summary.csv").read_text())
-        rows = artifacts.parse_tex_rows(self.output / "thesis/tables/speedup.tex")
+        rows = parse_tex_rows(self.output / "thesis/tables/speedup.tex")
         self.assertEqual(rows[0][2], "0.028")
         self.assertEqual(self.generate("--check"), 0)
 

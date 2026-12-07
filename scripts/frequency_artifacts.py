@@ -15,37 +15,7 @@ from vga_timing import tool_path
 
 ARCHES = {"single_cycle": "Monociclo", "pipeline": "Segmentado"}
 RESOURCE_KEYS = ("alms", "registers", "ram_blocks", "dsp_blocks", "memory_bits", "pins")
-HELP = r"""# Campaña de frecuencias de operación
-
-Consulte data/results.json para obtener las observaciones, los hashes originales,
-las comparaciones por semilla y los estadísticos con su precisión original.
-Los CSV permiten analizar y filtrar los mismos datos. Las celdas vacías
-representan datos ausentes o comprobaciones sin resultado numérico.
-
-Las frecuencias validadas provienen del reloj configurado del SOF empleado en
-placa. El tiempo nominal se calcula a partir de los ciclos y esa frecuencia.
-La Fmax de TimeQuest corresponde al modelo lento a 85 °C. Consulte el archivo
-candidates.csv para conocer las comprobaciones aplicables y su decisión.
-
-Las frecuencias y tiempos de la campaña original provienen de sus
-observaciones archivadas. Los resultados históricos proyectados a Fmax son
-estimaciones derivadas de ciclos y de la Fmax restringida archivada.
-comparison.csv contiene las tres condiciones con el mismo programa y semilla.
-
-Cada configuración validada aporta una observación aunque se haya comprobado
-en dos arranques. Se informa la desviación estándar muestral entre semillas.
-El criterio descriptivo exige que la media de las aceleraciones menos la
-desviación estándar muestral supere uno en al menos tres de cinco programas.
-La evaluación global requiere los 25 pares.
-
-Para incorporar una tabla o una figura, copie el archivo .tex al manuscrito e
-inclúyalo mediante \input. Las tablas usan booktabs y longtable. Las figuras usan
-PGFPlots con compat=1.18 e incluyen sus coordenadas. Los archivos de tabla cuyo
-nombre termina en _filas.tex se insertan dentro de las tablas del manuscrito y
-usan siunitx para las cifras. preview.tex reúne las tablas completas y las
-figuras y puede compilarse desde la raíz de este paquete. La vista previa en
-PDF, cuando está presente, se genera con LaTeX.
-"""
+EXPORT_SCHEMA = "frequency-academic-2"
 
 
 def csv_file(path, columns, rows):
@@ -88,8 +58,8 @@ def historical_comparisons(data, tie):
                     instr_retired=int(row["instr_retired"]))
         original[key] = dict(base, clock_mhz=float(row["clock_mhz"]))
         projected[key] = dict(base, clock_mhz=float(row["fmax_mhz"]))
-    old, _, _ = paired_results(original, tie)
-    estimates, _, _ = paired_results(projected, tie)
+    old, _ = paired_results(original, tie)
+    estimates, _ = paired_results(projected, tie)
     before = {(item["program"], item["seed"]): item for item in old}
     projection = {(item["program"], item["seed"]): item for item in estimates}
     comparison = []
@@ -112,9 +82,6 @@ def content(directory, data, tie):
     results = data | {"comparisons": historical_comparisons(data, tie)}
     build.save_json(out / "results.json", results)
 
-    kind = "Completa" if len(results["paired"]) == 25 else "Parcial"
-    caption = f"{kind}: {len(results['observations'])}/50 configuraciones y {len(results['paired'])}/25 pares"
-    (directory / "README.md").write_text(HELP + f"\n**{caption}.**\n", encoding="utf-8")
     if data["candidates"]:
         csv_file(out / "candidates.csv", data["candidates"][0], data["candidates"])
     pair_columns = ("program", "seed", "speedup", "cycle_ratio", "frequency_ratio", "single_cycle_mhz",
@@ -150,7 +117,7 @@ def content(directory, data, tie):
     academic_tables(directory / "tables", data, observations, results["comparisons"])
     thesis_table_rows(directory / "tables", data, observations)
     academic_figures(directory / "figures", data, observations, results["comparisons"])
-    wrapper(directory, caption, results["descriptive_support"])
+    wrapper(directory)
 
 
 def academic_tables(directory, data, observations, comparison):
@@ -184,17 +151,14 @@ def academic_tables(directory, data, observations, comparison):
            for item in data["paired"]], long=True)
     table(directory, "estadisticos",
           ["Programa", "Pares", r"$\overline{S}$", r"$s$", "Mín.", "Máx.",
-           "Seg.", "Mono.", "Emp.", r"$\overline{S}-s>1$"],
+           "Seg.", "Mono.", "Emp.", r"$\overline{S}-s$"],
           [[LABELS[program], item["pairs"], *(item[key] for key in ("mean", "sample_sd", "minimum", "maximum",
-            "pipeline", "single_cycle", "ties")), verdict(item["meets_descriptive_rule"])]
+            "pipeline", "single_cycle", "ties")),
+            item["mean"] - item["sample_sd"] if item["sample_sd"] is not None else None]
            for program, item in data["by_program"].items()])
 
 
-def verdict(value):
-    return "--" if value is None else ("Sí" if value else "No")
-
-
-def wrapper(directory, caption, support):
+def wrapper(directory):
     start = r"""\documentclass[a4paper,11pt]{article}
 \usepackage[margin=1.9cm]{geometry}
 \usepackage[T1]{fontenc}
@@ -203,9 +167,7 @@ def wrapper(directory, caption, support):
 \pgfplotsset{compat=1.18}
 \begin{document}
 """
-    lines = [start, r"\section*{Campaña de frecuencias de operación}", caption + r"\par"]
-    lines.append("Valoración descriptiva pendiente de los 25 pares." if support is None
-                 else f"Respaldo descriptivo de la hipótesis. {verdict(support)}.")
+    lines = [start]
     for name, heading in (
         ("frecuencias", "Frecuencias nominales y estimadas"),
         ("metricas", "Métricas arquitectónicas"),
@@ -245,12 +207,11 @@ def audit_metrics(data, tie):
         if key in accepted or metrics(row) != item["metrics"]:
             raise ValueError(f"Duplicate or inconsistent academic observation: {key}")
         accepted[key] = row
-    pairs, summaries, support = paired_results(accepted, tie)
+    pairs, summaries = paired_results(accepted, tie)
     if (pairs != data["paired"] or summaries != data["by_program"]
-            or support != data["descriptive_support"]
             or any(not math.isclose(x["speedup"], x["frequency_ratio"] / x["cycle_ratio"], rel_tol=1e-12)
                    for x in pairs)):
-        raise ValueError("Inconsistent paired metrics or descriptive criterion")
+        raise ValueError("Inconsistent paired metrics or descriptive statistics")
 
 
 def output_path(directory, output):
@@ -272,10 +233,10 @@ def export(directory, config, state, output=None, latex=None):
             previous.rename(target)
         if target.exists():
             old = build.load_json(target / "manifest.json")
-            if old.get("schema") != "frequency-academic-1" or old.get("campaign_id") != config["id"]:
+            if old.get("schema") not in ("frequency-academic-1", EXPORT_SCHEMA) or old.get("campaign_id") != config["id"]:
                 raise ValueError("Export target already holds another package")
         data = report(directory, config, state, save=False, verbose=False)
-        data["schema"] = "frequency-results-1"
+        data["schema"] = "frequency-results-2"
         data["evidence_manifest_sha256"] = build.file_fingerprint(directory / "campaign_manifest.json")
         data["workflow_sessions"] = [build.load_json(path) for path in sorted((directory / "sessions").glob("*.json"))]
         tie = config["tie_absolute_speedup"]
@@ -290,7 +251,7 @@ def export(directory, config, state, output=None, latex=None):
                 except (ValueError, OSError, subprocess.SubprocessError) as error:
                     latex_error = str(error)
             manifest = {
-                "schema": "frequency-academic-1", "campaign_id": config["id"],
+                "schema": EXPORT_SCHEMA, "campaign_id": config["id"],
                 "paired": len(data["paired"]), "selected": len(data["observations"]),
                 "expected_pairs": 25, "expected_observations": 50,
                 "complete": len(data["paired"]) == 25, "tie_absolute_speedup": tie,
@@ -320,8 +281,9 @@ def verify(directory, output=None, *, portable=False):
     target = output_path(directory, output)
     manifest = build.load_json(target / "manifest.json")
     files = manifest["files"]
-    if (manifest.get("schema") != "frequency-academic-1"
-            or any(Path(name).is_absolute() or ".." in Path(name).parts for name in files)
+    if manifest.get("schema") != EXPORT_SCHEMA:
+        raise ValueError("Export schema changed. Regenerate from campaign evidence with frequency-export")
+    if (any(Path(name).is_absolute() or ".." in Path(name).parts for name in files)
             or not build.verify_files(target, files)):
         raise ValueError("Academic package integrity check failed")
     data = build.load_json(target / "data" / "results.json")
@@ -344,7 +306,7 @@ def verify(directory, output=None, *, portable=False):
             raise ValueError("Frozen campaign manifest differs from the export")
         live = report(directory, config, state, save=False, verbose=False)
         if any(data[key] != live[key] for key in ("campaign_id", "observations", "paired", "by_program",
-                                                 "descriptive_support", "candidates", "selections")):
+                                                 "candidates", "selections")):
             raise ValueError("Campaign evidence changed since export; audit and regenerate the academic package")
         if any(row["status"] == "integrity_error" or row["invalid_boot_records"]
                for row in live["candidates"]):

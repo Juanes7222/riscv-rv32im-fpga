@@ -5,11 +5,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from replica_manifest import sha256, verified
-from thesis_artifacts import benchmark_metrics, describe
+from report_data import benchmark_metrics, describe
 
 
 class CampaignIntegrityTests(unittest.TestCase):
@@ -26,16 +27,18 @@ class CampaignIntegrityTests(unittest.TestCase):
             artifact.write_text("original")
             artifacts = {}
             for name in ("timing.rpt", "fit.summary", "compile.log", "fmax.txt",
-                         "inputs.tar.gz", "rv32im_pipeline.sof"):
+                         "inputs.tar.gz", "rv32im_pipeline.sof", "vga_timing/manifest.json"):
                 path = directory / name
+                path.parent.mkdir(exist_ok=True)
                 path.write_text("original")
                 artifacts[name] = sha256(path)
             manifest = {"status": "complete", "fingerprint": "current",
                         "architecture": "pipeline", "artifacts": artifacts}
             (directory / "manifest.json").write_text(json.dumps(manifest))
-            self.assertTrue(verified(directory, "current"))
-            artifact.write_text("different run")
-            self.assertFalse(verified(directory, "current"))
+            with patch("vga_timing.check_evidence", return_value={"artifacts": {}}):
+                self.assertTrue(verified(directory, "current"))
+                artifact.write_text("different run")
+                self.assertFalse(verified(directory, "current"))
 
     def test_speedup_uses_duration_and_unrounded_counts(self):
         stats = {arch: {"fmax": describe(values)} for arch, values in

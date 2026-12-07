@@ -35,7 +35,7 @@ Con la semilla 1 incorporada quedan 40 configuraciones y 80 arranques.
 | Solicitar una pausa ordenada | `make frequency-pause` |
 | Auditar temporal y funcionalmente | `make frequency-status FREQUENCY_ID=fc-full` |
 | Ejecutar únicamente la validación física elegible | `make frequency-observe-all FREQUENCY_ID=fc-full` |
-| Generar el informe de candidatos | `make frequency-report FREQUENCY_ID=fc-full` |
+| Exportar los datos de candidatos | `make frequency-report FREQUENCY_ID=fc-full` |
 | Regenerar el paquete académico | `make frequency-export` |
 | Verificar paquete y evidencia | `make frequency-verify` |
 
@@ -123,8 +123,13 @@ largos, `longtable`. Las figuras emplean PGFPlots 1.18. Las comparaciones
 identifican explícitamente las aceleraciones físicas originales, las
 proyecciones históricas a Fmax restringida y las aceleraciones relativas a
 las nuevas frecuencias validadas. Los resultados de una sola semilla cubren
-5 de los 25 pares. El paquete incluye un veredicto descriptivo global solo
-cuando existe la evidencia de todos los pares.
+5 de los 25 pares. El manifiesto registra la cobertura de la campaña.
+
+Las fuentes `*_filas.tex` contienen filas para insertar en tablas del
+manuscrito. `aceleracion_estadisticos_filas.tex` presenta la media, la
+desviación muestral, los extremos y la diferencia entre media y desviación.
+Para verificar una exportación anterior al cambio de formato, primero
+regenera el paquete con `make frequency-export` a partir de sus mediciones.
 
 ## Entradas y reloj
 

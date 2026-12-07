@@ -35,12 +35,9 @@ instruction image at their own addresses, and **every other allocated section**
 the base of the data window. Each `.mem` file contains one 8-character
 hexadecimal word per line, with no address markers, padded to the full memory
 depth with `00000013` (the canonical NOP, `ADDI x0, x0, 0`; ADR 037) for the
-instruction image and zeros for the data image. The legacy `elf_to_mem.py`
-uses the same value.
-
-The legacy `scripts/elf_to_mem.py` remains as a standalone flat-binary
-converter (one `.mem` from one `.bin`) but is no longer used by the build
-flow; the cocotb Makefile and Quartus setup now use the splitter.
+instruction image and zeros for the data image. The cocotb Makefile and
+Quartus setup use `scripts/elf_to_mem_split.py`. The former flat-binary
+converter `scripts/elf_to_mem.py` was removed.
 
 ## Rationale
 
@@ -78,8 +75,7 @@ Handbook (Intel Corporation, 2016) and requires no additional megafunctions.
 ## Consequences
 
 - `scripts/elf_to_mem_split.py` must be version-controlled in the repository
-  alongside the RTL source; `scripts/elf_to_mem.py` remains as a standalone
-  converter but is not part of the build flow.
+  alongside the RTL source.
 - The splitter accepts the ELF (via its `.bin`), the memory depths
   (`IMEM_DEPTH`, `DMEM_DEPTH`) and the output `.mem` paths. It generates
   exactly `DEPTH` lines per image. If the binary is shorter than `DEPTH`
@@ -95,4 +91,4 @@ Handbook (Intel Corporation, 2016) and requires no additional megafunctions.
 - Reproducibility is guaranteed: the `.mem` artifacts are generated
   deterministically from the same ELF on any machine with the toolchain
   installed, with no manual intervention or format ambiguity.
-
+

@@ -101,9 +101,9 @@ the logic cells.
 - A depth of 8 192 words in an asynchronous array was never viable (~262 000
   flip-flops against 128 000 on the device); at 1 024 words it was not routable
   either, which is why ADR 048 moves the array into M10K.
-- `scripts/elf_to_mem.py` is no longer used by the flow (it remains as a
-  standalone flat-binary converter). `gen_mem_config.py`, `fpga_validate.py`,
-  the `Makefile` and `verification/cocotb/common.mk` all use the splitter.
+- `gen_mem_config.py`, `fpga_validate.py`, the `Makefile` and
+  `verification/cocotb/common.mk` use the splitter. The former
+  `scripts/elf_to_mem.py` converter was removed.
 - `build/imem.mem` and `build/dmem.mem` are now different files with different
   contents. Any flow that assumed they were identical must be revisited; the
   cocotb makefile now also passes `-P<top>.IMEM_DEPTH` / `DMEM_DEPTH` so the

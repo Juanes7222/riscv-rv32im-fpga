@@ -38,16 +38,6 @@ uses the same bitstream.
 - **VGA console** — the board's VGA output renders live internal state (PC, register
   file, per-stage signals) as a teaching aid for computer architecture courses.
 
-## Results
-
-<!-- TODO: insert the synthesis and CPI comparison tables here, once the final
-     measurement campaign is closed. Sources:
-       results/results_replicas.csv    (Fmax and resources per replica)
-       results/results_benchmarks.csv   (CPI per benchmark and architecture)
-       thesis/tables/                  (the tables, ready for \input)
-       docs/cpi_analysis.md            (per-hazard cost breakdown)
--->
-
 ## Repository layout
 
 ```
@@ -61,9 +51,9 @@ verification/
   cocotb/       testbenches: common/ (ISA), single_cycle/, pipeline/, vga/
 synthesis/      one Quartus project per architecture, plus the .tcl flow scripts
 programs/       bare-metal programs: coremark/, synthetic/ (hazard stress), validate/
-scripts/        Python helpers: Fmax extraction, ELF→.mem, screen artifacts, reports
-results/        raw measurement data and the generated reports
-thesis/         thesis-ready artifacts: tables, figures and the results chapter
+scripts/        Python helpers: Fmax extraction, ELF→.mem, screen artifacts, LaTeX exports
+results/        measurements, synthesis evidence and archived results
+thesis/         archived LaTeX tables and figures
 docs/           architecture reference, ADRs, analysis write-ups, setup guide
 ```
 
@@ -86,43 +76,26 @@ make verify-full
 
 Make picks up the configured tool paths in each terminal. Use `bash setup.sh --update`
 to refresh the Ubuntu packages used by the project, or `bash setup.sh --software-only`
-for compilation, simulation, and PDF reports on native Ubuntu or WSL2.
+for compilation, simulation, and LaTeX exports on native Ubuntu or WSL2.
 [Getting started](docs/getting_started.md)
 
-## Thesis campaign
+## Reproduce the measurements
 
-One command runs the whole experimental campaign and leaves every artifact of the
-thesis ready for review:
-
-```bash
-make thesis
-```
-
-It checks the toolchain, synthesizes the five replicas of each architecture (Fmax and
-resource usage per replica), runs the cocotb suites, measures the effective CPI of
-every benchmark, and writes the statistics, the LaTeX tables, the pgfplots figures, the
-protocol documents and the results chapter. A synthesis replica whose fingerprint does
-not match the current RTL is regenerated, so the campaign is safe to re-run.
-
-| Target | What it does |
+| Command | What it does |
 |---|---|
-| `make thesis` | Full campaign: synthesis replicas, verification, benchmarks, artifacts |
-| `make thesis-quick` | Same, reusing the replicas already in `results/` |
-| `make thesis-hardware` | Programs the DE1-SoC with each benchmark and prints the values the console must show, for the hardware evidence |
+| `make thesis` | Synthesizes five replicas per architecture, runs verification and benchmarks, and exports the numeric results. |
+| `make thesis-quick` | Runs verification and benchmarks using the saved synthesis replicas. |
+| `make full-campaign` | Adds captures on the DE1-SoC and checks the completed evidence. |
+| `make report-quick REPORT_FLAGS=` | Rebuilds CSV, LaTeX tables, and PGFPlots sources from existing measurements. |
+| `make check-artifacts` | Checks input and output hashes and recomputes the exported metrics. |
 
-The artifacts land in:
+The main export is under `build/reports/latest/`. It contains the CSV data,
+a provenance manifest, LaTeX tables in `thesis/tables/`, and figures in
+`thesis/figures/diagrams/`. By default Make also renders figure PDFs.
+[Report options and input formats](docs/reproduction/report_generation.md)
 
-| Path | Contents |
-|---|---|
-| `results/results_replicas.csv` | Fmax and resource usage of every replica |
-| `results/results_statistics.csv` | Mean, standard deviation, CV, minimum and maximum |
-| `results/results_benchmarks_summary.csv` | CPI, IPC, throughput and speedup per program |
-| `thesis/tables/*.tex` | `booktabs` tables, ready for `\input` |
-| `thesis/figures/diagrams/*.tex` | `pgfplots` figures |
-| `docs/reproduction/*.md` | Measurement, synthesis and environment protocols |
-
-The generator writes tables, figures and protocol documents only: the chapter
-prose is written by hand around them.
+Use `make frequency-export` to generate the data, tables and figures for
+the separate operating-frequency campaign. [Frequency campaign instructions](docs/reproduction/frequency_campaign.md)
 
 ## Documentation
 

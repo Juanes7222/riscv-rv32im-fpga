@@ -134,28 +134,13 @@ def aligned_stat(values, digits, uncertainty=False):
     return center
 
 
-def coremark_summary(directory, data, grouped):
-    lines = []
-    for field, name, precision in (
-        ("fmax_mhz", "Fmax", 3), ("effective_mhz", "Clock", 2), ("nominal_seconds", "Time", 3),
-    ):
-        values = coremark_means(grouped, field)
-        if values:
-            lines.extend(rf"\newcommand{{\FcCoremark{name}{arch}}}{{{value:.{precision}f}}}"
-                         for arch, value in zip(("Mono", "Seg"), values))
-    if "coremark" in data["by_program"]:
-        speedup = data["by_program"]["coremark"]["mean"]
-        lines.append(rf"\newcommand{{\FcCoremarkSpeedup}}{{{speedup:.4f}}}")
-    write_rows(directory, "coremark_resumen", lines)
-
-
 def thesis_table_rows(directory, data, observations):
     grouped = by_architecture(observations)
 
     def values(program, arch, field, scale=1):
         return group_values(grouped, program, arch, field, scale)
 
-    hardware, times, metrics, hypothesis, pairs, balance = [], [], [], [], [], []
+    hardware, times, metrics, speedups, pairs, balance = [], [], [], [], [], []
     for field, label, digits, sd_digits in (
         ("fmax_mhz", "Fmax (MHz)", 3, 3), ("alms", "ALM", 1, 1),
         ("registers", "Registros", 1, 1), ("ram_blocks", "Bloques M10K", 0, 1),
@@ -189,14 +174,10 @@ def thesis_table_rows(directory, data, observations):
         if program in data["by_program"]:
             stats = data["by_program"][program]
             sd = stats["sample_sd"]
-            verdict = stats["meets_descriptive_rule"]
-            winner = max(ARCHES, key=lambda arch: stats[arch])
-            favored = ARCHES[winner] if stats["pipeline"] != stats["single_cycle"] else "Sin mayoría"
-            hypothesis.append(row([
+            speedups.append(row([
                 label, num(stats["mean"], 4), "--" if sd is None else num(sd, 4),
                 num(stats["minimum"], 4), num(stats["maximum"], 4),
                 "--" if sd is None else num(stats["mean"] - sd, 4),
-                "--" if verdict is None else ("Sí" if verdict else "No"), favored,
             ]))
 
         selected = sorted((item for item in data["paired"] if item["program"] == program),
@@ -213,11 +194,10 @@ def thesis_table_rows(directory, data, observations):
 
     for name, rows in (
         ("resumen_recursos_filas", hardware), ("resumen_tiempos_filas", times),
-        ("resumen_metricas_filas", metrics), ("criterio_descriptivo_filas", hypothesis),
+        ("resumen_metricas_filas", metrics), ("aceleracion_estadisticos_filas", speedups),
         ("pares_filas", pairs), ("balance_ciclos_filas", balance),
     ):
         write_rows(directory, name, rows)
-    coremark_summary(directory, data, grouped)
 
 
 def axis_options(labels, xlabel, extra=""):

@@ -91,19 +91,19 @@ class FrequencyCampaignTests(unittest.TestCase):
             else:
                 self.assertEqual(physical_timing(self.root)[1], ["fast_0C/hold: -0.025 ns"])
 
-    def test_physical_arrivals_are_controls_and_pilot_has_no_hypothesis_result(self):
+    def test_physical_arrivals_are_controls_and_pilot_has_no_sample_deviation(self):
         row = dict(result="functional_pass", exit_status=1, crc_status="0x1",
                    cycle_count=10, instr_retired=10, clock_mhz=45, elf_sha256="same")
         self.assertEqual(physical_state([row]), "one_boot")
         self.assertEqual(physical_state([row, {**row, "cycle_count": 11}]), "inconsistent_boots")
         self.assertEqual(physical_state([row, dict(row)]), "functional_pass")
-        pairs, summary, support = paired_results({
+        pairs, summary = paired_results({
             ("coremark", "single_cycle", 1): row,
             ("coremark", "pipeline", 1): dict(row, clock_mhz=60, cycle_count=12),
         }, 1e-9)
         self.assertAlmostEqual(pairs[0]["speedup"], 60 / 45 / 1.2)
         self.assertIsNone(summary["coremark"]["sample_sd"])
-        self.assertIsNone(support)
+        self.assertEqual(summary["coremark"]["pairs"], 1)
 
     def test_parallel_scheduler_starts_both_architectures_before_lower_points(self):
         combos = []

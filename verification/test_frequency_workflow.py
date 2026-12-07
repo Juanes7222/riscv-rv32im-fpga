@@ -315,11 +315,14 @@ class FrequencyWorkflowTests(unittest.TestCase):
         root = self.directory
         build.save_json(root / "campaign_manifest.json", {"id": "mock", "tie_absolute_speedup": 1e-9})
         data = dict(campaign_id="mock", observations=[], paired=[], candidates=[], by_program={},
-                    selections=[], descriptive_support=None)
+                    selections=[])
         with patch.object(artifacts, "report", return_value=data):
             artifacts.export(root, {"id": "mock", "tie_absolute_speedup": 1e-9}, {})
         artifacts.verify(root, portable=True)
         target = root / "academic"
+        self.assertFalse(any(target.rglob("*.md")))
+        self.assertNotIn("hipótesis", (target / "preview.tex").read_text())
+        self.assertNotIn("descriptive_support", build.load_json(target / "data/results.json"))
         table = target / "tables" / "frecuencias.tex"
         table.write_text("tampered LaTeX")
         with self.assertRaisesRegex(ValueError, "integrity check failed"):
@@ -335,15 +338,16 @@ class FrequencyWorkflowTests(unittest.TestCase):
         accepted = {(program, arch, seed): row | {"clock_mhz": frequency}
                     for program in campaign.PROGRAMS for seed in workflow.SEEDS
                     for arch, frequency in (("single_cycle", 40.0), ("pipeline", 50.0))}
-        pairs, summary, support = paired_results(accepted, 1e-9)
+        pairs, summary = paired_results(accepted, 1e-9)
         self.assertEqual(len(pairs), 25)
-        self.assertTrue(support)
         self.assertEqual(summary["coremark"]["sample_sd"], 0)
         self.assertAlmostEqual(pairs[0]["time_reduction_pct"], 20.0)
         self.assertAlmostEqual(pairs[0]["achieved_frequency_increase_pct"], 25.0)
         self.assertEqual(metrics(row)["cpi"], 1.25)
         del accepted[("coremark", "pipeline", 5)]
-        pairs, summary, support = paired_results(accepted, 1e-9)
+        pairs, summary = paired_results(accepted, 1e-9)
         self.assertEqual(len(pairs), 24)
-        self.assertIsNone(summary["coremark"]["meets_descriptive_rule"])
-        self.assertIsNone(support)
+        self.assertEqual(summary["coremark"]["pairs"], 4)
+        only_one = {key: value for key, value in accepted.items() if key[-1] == 1}
+        _, summary = paired_results(only_one, 1e-9)
+        self.assertIsNone(summary["coremark"]["sample_sd"])

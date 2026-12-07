@@ -35,10 +35,8 @@ def write_physical_results(output, captures, issues):
         }
     write_csv(output / "results/physical_observations.csv",
               [row for _, row in sorted(observations.items())])
-    lines = ["", "## Campaña física por programa y semilla", "",
-             f"Observaciones aceptadas: {len(observations)}/50.", ""]
     if issues:
-        return lines
+        return
 
     summaries = {}
     pairs = []
@@ -66,38 +64,6 @@ def write_physical_results(output, captures, issues):
         )
     write_csv(output / "results/physical_seed_pairs.csv", pairs)
 
-    lines += ["| Programa | Mono. (s) | Seg. (s) | Reloj de empate seg./mono. | Acel. a 40/50 MHz | Acel. a Fmax |",
-              "|---|---:|---:|---:|---:|---:|"]
-    for program, (mono, seg, ratio, nominal, nominal_std, projected, projected_std) in summaries.items():
-        lines.append(f"| {LABELS[program]} | {mono:.8g} | {seg:.8g} | {ratio:.4f} | "
-                     f"{nominal:.4f} ± {nominal_std:.4f} | {projected:.4f} ± {projected_std:.4f} |")
-
-    mono, seg, ratio, nominal, nominal_std, _, _ = summaries["coremark"]
-    favorable = nominal - nominal_std > 1
-    outcome = ("El resultado cumple el criterio descriptivo de ventaja segmentada."
-               if favorable else "El resultado queda por debajo del umbral de ventaja segmentada."
-               if nominal - nominal_std < 1 else "El resultado coincide con el umbral de la regla descriptiva.")
-    lines += ["", f"CoreMark a 40/50 MHz. {outcome}", "",
-              "La dispersión corresponde a cinco semillas. El tiempo nominal se deriva de los "
-              "contadores de la placa y la proyección a Fmax usa el informe del bitstream del mismo programa.",
-              "Los CSV physical_observations.csv y physical_seed_pairs.csv conservan los datos por semilla."]
-
-    prose = (
-        rf"En CoreMark de 2000 iteraciones, el tiempo derivado de los contadores fue "
-        rf"\SI{{{mono:.6f}}}{{\second}} en monociclo a \SI{{40}}{{\mega\hertz}} y "
-        rf"\SI{{{seg:.6f}}}{{\second}} en segmentada a \SI{{50}}{{\mega\hertz}}. "
-        rf"La aceleración media fue \num{{{nominal:.4f}}} y el cociente de frecuencias "
-        rf"necesario para igualar el tiempo fue \num{{{ratio:.4f}}}. {outcome}"
-    )
-    english = (
-        f"For 2000-iteration CoreMark, the counter-derived execution times were "
-        f"{mono:.6f} s at 40 MHz for the single-cycle processor and "
-        f"{seg:.6f} s at 50 MHz for the five-stage processor. "
-        f"The mean speedup was {nominal:.4f}."
-    )
-    (output / "thesis/tables/physical_coremark.tex").write_text(
-        rf"\renewcommand{{\ResultadoCoreMarkFisico}}{{{prose}}}" + "\n"
-        + rf"\newcommand{{\CoreMarkBoardResult}}{{{english}}}" + "\n", encoding="utf-8")
     latex = [
         r"\begin{table}[H]", r"\centering", r"\small",
         r"\caption{Resultados de cinco semillas por carga. Los tiempos se derivan "
@@ -117,4 +83,3 @@ def write_physical_results(output, captures, issues):
     latex += [r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}"]
     (output / "thesis/tables/physical_campaign.tex").write_text(
         "\n".join(latex) + "\n", encoding="utf-8")
-    return lines

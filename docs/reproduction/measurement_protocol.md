@@ -1,6 +1,6 @@
 # Protocolo de medición
 
-<!-- Generado por scripts/thesis_artifacts.py. -->
+> Protocolo de la campaña archivada. [Flujo de reproducción vigente](report_generation.md)
 
 > Instrumentación vigente: retire-inclusive-v2 (ADR 053). Los CSV históricos usan la ventana anterior y no acreditan CRC físicos. Las proyecciones que siguen no sustituyen la nueva campaña.
 

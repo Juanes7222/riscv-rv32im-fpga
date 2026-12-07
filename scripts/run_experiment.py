@@ -9,7 +9,7 @@ Stages, in order:
   benchmarks  the effective CPI of every program on both architectures
   hardware    measure the pending programs on the board (asks for the VGA
               console values)
-  artifacts   statistics, LaTeX tables, figures, protocol docs, results chapter
+  artifacts   numerical data, LaTeX tables and figures
 
 Every stage is resumable: a synthesis replica whose fingerprint does not match
 the current RTL is regenerated, the cocotb suites are skipped when the RTL and
@@ -36,7 +36,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from thesis_artifacts import (  # noqa: E402
+from report_data import (  # noqa: E402
     collect_replicas, replica_stats, write_fmax_csv,
 )
 from replica_manifest import verified
@@ -280,8 +280,8 @@ def stage_verify(args) -> int:
 
 def stage_benchmarks(args) -> int:
     banner("BENCHMARKS - effective CPI per program and architecture")
-    stats = replica_stats(collect_replicas())
-    fmax_csv = write_fmax_csv(stats)
+    stats = replica_stats(collect_replicas(RESULTS))
+    fmax_csv = write_fmax_csv(RESULTS, stats)
     print(f"  Replica Fmax -> {fmax_csv.relative_to(REPO_ROOT)}")
     cmd = [sys.executable, "scripts/measure_benchmarks.py",
            "--fmax-csv", fmax_csv, "--output", RESULTS / "results_benchmarks.csv"]
@@ -298,12 +298,12 @@ def stage_benchmarks(args) -> int:
 # --------------------------------------------------------------------------
 
 def stage_artifacts(args) -> int:
-    banner("ARTIFACTS - statistics, tables, figures and protocol docs")
-    cmd = [sys.executable, "scripts/generate_reports.py", "--render"]
+    banner("ARTIFACTS - numerical data, LaTeX tables and figures")
+    cmd = [sys.executable, "scripts/generate_reports.py", "--output-dir", str(args.report_dir)]
+    if args.render:
+        cmd.append("--render")
     if args.report_mode == "strict":
         cmd.append("--strict")
-    else:
-        print("  Preliminary report: incomplete evidence remains listed in the report.")
     run(cmd)
     return 0
 
@@ -346,7 +346,11 @@ def main() -> int:
     parser.add_argument("--benchmarks-from-csv", action="store_true",
                         help="assemble the benchmark table from the saved CSVs")
     parser.add_argument("--report-mode", choices=("strict", "diagnostic"), default="strict",
-                        help="require complete evidence or generate a preliminary report (default: strict)")
+                        help="require complete evidence or record gaps in the manifest (default: strict)")
+    parser.add_argument("--report-dir", type=Path, default=BUILD / "reports/latest",
+                        help="directory for the generated artifact bundle")
+    parser.add_argument("--no-render", dest="render", action="store_false",
+                        help="write figure sources without compiling PDFs")
     parser.add_argument("--force", action="store_true",
                         help="ignore the saved state and redo every stage")
     args = parser.parse_args()
@@ -365,7 +369,7 @@ def main() -> int:
         code = handlers[stage](args)
         if code != 0:
             return code
-    banner("STAGE FINISHED - review the artifacts under results/ and thesis/")
+    banner("CAMPAIGN STAGES FINISHED")
     return 0
 
 
