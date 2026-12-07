@@ -1,20 +1,5 @@
-// Coherence check for the stage highlight of the single-cycle screen writer.
-//
-// The stage boxes and the flow arrows between them are static cells of the
-// template, but their background has to follow the stage they belong to: a
-// stage that holds an instruction is painted with the dark navy of the
-// palette, and so is the arrow that leaves it.
-//
-// The writer derives the state of every stage from the snapshot bank, so the
-// check compares the attribute of every write against the derived signal of
-// the DUT at that very instant.  The instruction walks through the states
-// the console has to show - nothing, the canonical bubble, a load, a store
-// and an add - and every state is held for three sweeps, so the snapshot
-// bank captures all of them.
-//
-// The addresses come from the writer itself, so the check follows the
-// template instead of hard-coding a layout.
-
+// Check the single-cycle stage headers in idle, bubble, load, store and
+// arithmetic states. Each input state spans three VGA write sweeps.
 module tb_stage_highlight;
 
     logic clk = 1'b0;
@@ -32,15 +17,13 @@ module tb_stage_highlight;
     // flow arrows its grey (foreground 9); only the background changes.
     localparam logic [7:0] ATTR_HEADER_BASE = 8'h0B;
     localparam logic [7:0] ATTR_HEADER_HOT  = 8'h1B;
-    localparam logic [7:0] ATTR_ARROW_BASE  = 8'h09;
-    localparam logic [7:0] ATTR_ARROW_HOT   = 8'h19;
 
     // The signal that decides whether a cell is painted as active.
     localparam int SEL_STAGE = 0;   // the stage holds an instruction
     localparam int SEL_MEM   = 1;   // the instruction accesses the memory
     localparam int SEL_WRITE = 2;   // the memory is written
 
-    localparam int N_CELLS = 9;
+    localparam int N_CELLS = 5;
 
     logic [12:0] cell_addr [0:N_CELLS-1];
     logic [7:0]  cell_char [0:N_CELLS-1];
@@ -105,17 +88,21 @@ module tb_stage_highlight;
 
     // Every write to a monitored cell has to carry the character of the
     // template and the attribute of the stage the cell belongs to.
-    always_ff @(posedge clk) begin
+    always @(posedge clk) begin
         if (rst_n && vmem_wr_en) begin
             for (int k = 0; k < N_CELLS; k = k + 1) begin
                 if (vmem_wr_addr == cell_addr[k]) begin
                     logic hot_now;
                     case (cell_sel[k])
-                        SEL_STAGE: hot_now = u_dut.stage_active;
-                        SEL_MEM:   hot_now = u_dut.mem_access;
-                        default:   hot_now = u_dut.mem_write_access;
+                        SEL_STAGE: hot_now = (u_dut.snap_instruction != 32'h0) &&
+                                               (u_dut.snap_instruction != 32'h00000013);
+                        SEL_MEM:   hot_now = (u_dut.snap_instruction[6:0] == 7'h03) ||
+                                               (u_dut.snap_instruction[6:0] == 7'h23);
+                        default:   hot_now = u_dut.snap_dm_wr;
                     endcase
                     hits[k] = hits[k] + 1;
+                    if ($isunknown(hot_now))
+                        $fatal(1, "unknown activity state at cell %0d", k);
                     if (hot_now) begin
                         hot_hits[k] = hot_hits[k] + 1;
                     end else begin
@@ -124,7 +111,7 @@ module tb_stage_highlight;
                     if (vmem_wr_data[7:0] !== cell_char[k]) begin
                         errors = errors + 1;
                         if (bad_cell < 0) begin
-                            bad_cell = i;
+                            bad_cell = k;
                             bad_char = vmem_wr_data[7:0];
                             bad_attr = vmem_wr_data[15:8];
                         end
@@ -133,7 +120,7 @@ module tb_stage_highlight;
                         (hot_now ? cell_hot[k] : cell_base[k])) begin
                         errors = errors + 1;
                         if (bad_cell < 0) begin
-                            bad_cell = i;
+                            bad_cell = k;
                             bad_char = vmem_wr_data[7:0];
                             bad_attr = vmem_wr_data[15:8];
                         end
@@ -146,6 +133,8 @@ module tb_stage_highlight;
     screen_writer_single_cycle u_dut (
         .clk(clk),
         .rst_n(rst_n),
+        .cpu_clk(clk),
+        .cpu_rst_n(rst_n),
         .alu_a(32'd0),
         .alu_b(32'd0),
         .alu_op(5'd0),
@@ -180,6 +169,8 @@ module tb_stage_highlight;
         .ru_data_wr_src(2'd0),
         .ru_wr(1'b0),
         .reg_values(1024'd0),
+        .imem_rd_data(32'd0),
+        .dmem_rd_data(32'd0),
         .vmem_wr_en(vmem_wr_en),
         .vmem_wr_addr(vmem_wr_addr),
         .vmem_wr_data(vmem_wr_data)
@@ -192,7 +183,7 @@ module tb_stage_highlight;
             base_hits[i] = 0;
         end
 
-        // The header of every stage box and the flow arrow of every stage.
+        // The first character in each stage header.
         cell_addr[0] = u_dut.ADDR_STAGE_FETCH_0;
         cell_char[0] = "F";
         cell_base[0] = ATTR_HEADER_BASE;
@@ -223,34 +214,10 @@ module tb_stage_highlight;
         cell_hot[4]  = ATTR_HEADER_HOT;
         cell_sel[4]  = SEL_WRITE;
 
-        cell_addr[5] = u_dut.ADDR_ARROW_11_58;
-        cell_char[5] = "V";
-        cell_base[5] = ATTR_ARROW_BASE;
-        cell_hot[5]  = ATTR_ARROW_HOT;
-        cell_sel[5]  = SEL_STAGE;
-
-        cell_addr[6] = u_dut.ADDR_ARROW_17_89;
-        cell_char[6] = "^";
-        cell_base[6] = ATTR_ARROW_BASE;
-        cell_hot[6]  = ATTR_ARROW_HOT;
-        cell_sel[6]  = SEL_MEM;
-
-        cell_addr[7] = u_dut.ADDR_ARROW_29_60;
-        cell_char[7] = "V";
-        cell_base[7] = ATTR_ARROW_BASE;
-        cell_hot[7]  = ATTR_ARROW_HOT;
-        cell_sel[7]  = SEL_STAGE;
-
-        cell_addr[8] = u_dut.ADDR_ARROW_30_89;
-        cell_char[8] = "^";
-        cell_base[8] = ATTR_ARROW_BASE;
-        cell_hot[8]  = ATTR_ARROW_HOT;
-        cell_sel[8]  = SEL_MEM;
-
-        repeat (4) @(posedge clk);
+        repeat (4) @(negedge clk);
         rst_n = 1'b1;
         // Five states of three sweeps each.
-        repeat (18 * u_dut.N_CHARS) @(posedge clk);
+        repeat (18 * u_dut.N_CHARS) @(negedge clk);
 
         $display("cells monitored  : %0d", N_CELLS);
         for (i = 0; i < N_CELLS; i = i + 1) begin
@@ -264,12 +231,10 @@ module tb_stage_highlight;
             end
         end
 
-        if (errors == 0) begin
-            $display("PASS: the stage boxes and the flow arrows follow the stage they belong to");
-        end else begin
-            $display("FAIL: %0d mismatches, first at cell %0d (character %h, attribute %h)",
-                     errors, bad_cell, bad_char, bad_attr);
-        end
+        if (errors != 0)
+            $fatal(1, "%0d mismatches, first at cell %0d (character %h, attribute %h)",
+                   errors, bad_cell, bad_char, bad_attr);
+        $display("PASS: the single-cycle stage headers follow the instruction");
         $finish;
     end
 

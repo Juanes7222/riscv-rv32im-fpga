@@ -1,6 +1,4 @@
-// Shadow memory: the write port must mirror the byte enables exactly, and
-// an address beyond DEPTH must be handled like the CPU's memory handles
-// it.
+// The shadow applies byte enables and truncates word addresses like the CPU memory.
 module tb_vga_shadow;
     logic wr_clk = 0, rd_clk = 0;
     always #5  wr_clk = ~wr_clk;
@@ -44,14 +42,13 @@ module tb_vga_shadow;
         // A half write must touch two lanes.
         write(32'd4, 32'h00001234, 4'b0011);
         expect_word(32'd4, 32'h00001234);
-        // An address beyond the depth of the array is dropped, exactly like
-        // the CPU's memory drops it: the shadow takes the 13-bit word
-        // index of the CPU, so the write lands outside the array.  In
-        // synthesis the M10K truncates the address to the depth of the
-        // array, like the CPU's array does.
-        write(32'd1024, 32'hDEADBEEF, 4'b1111);
-        expect_word(32'd0,   32'hAABBCC11);
-        expect_word(32'd60,  32'h00000000);
+        // A 16-word memory uses four word-index bits. Byte address 64
+        // therefore aliases address 0 for both writes and reads.
+        write(32'd64, 32'hDEADBEEF, 4'b1111);
+        expect_word(32'd0,  32'hDEADBEEF);
+        expect_word(32'd64, 32'hDEADBEEF);
+        expect_word(32'd4,  32'h00001234);
+        expect_word(32'd60, 32'h00000000);
         $display("PASS");
         $finish;
     end

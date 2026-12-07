@@ -40,10 +40,12 @@ module tb_step_mode;
         .clk           (clk),
         .rst           (~rst_n),
         .stall         (stall_hazard | step_hold),
+        .fetch_valid   (1'b1),
         .branch_taken  (1'b0),
         .mask_pc_lsb   (1'b0),
         .branch_target (32'd0),
-        .pc            (pc)
+        .pc            (pc),
+        .next_pc       ()
     );
 
     if_id_register u_if_id (
@@ -88,7 +90,7 @@ module tb_step_mode;
         .enable             (~step_hold),
         .div_busy           (1'b0),
         .valid_wb           (1'b0),
-        .program_done       (1'b0),
+        .program_done_pulse (1'b0),
         .cycle_count        (cycle_count),
         .instr_retired      (instr_retired),
         .program_done_synced(),
@@ -165,6 +167,7 @@ module tb_step_mode;
                                      pc_advances);
         if (pc !== pc_frozen + 32'd4) $fatal(1, "the PC did not advance by one instruction");
         if (sc_pc !== sc_pc_frozen + 32'd4) $fatal(1, "the single-cycle PC did not advance");
+        if (id_pc !== pc_frozen) $fatal(1, "the IF/ID register did not capture the stepped instruction");
         if (cycle_count !== cycles_frozen + 64'd1) $fatal(1, "the cycle counter did not advance once");
 
         // The processor is frozen again once the release cycle is over.
