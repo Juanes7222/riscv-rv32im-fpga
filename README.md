@@ -4,30 +4,26 @@ Two microarchitectures of the same RISC-V RV32IM processor, written in SystemVer
 and synthesized for the Intel Cyclone V DE1-SoC board: a **single-cycle** core and a
 **five-stage pipelined** core.
 
-El repositorio compara dos diseños completos que comparten unidades funcionales,
-incluido el divisor iterativo. También difieren en la organización temporal de
-las memorias y en el control. La comparación utiliza el mismo dispositivo,
-herramientas y programas, sin atribuir sus diferencias únicamente a insertar
-registros entre etapas.
+The repository compares two complete designs that share functional units, including
+the iterative divider. They differ in memory timing, control logic, and the use of
+interstage registers. The comparison uses the same FPGA, tools, and programs for both.
 
-La revisión corregida del 17 de noviembre de 2026 aprobó 268 casos de regresión,
-incluidos los 60 programas de `riscv-tests` por arquitectura. Se documentan sus
-límites y el tratamiento de excepciones en [ADR 061](docs/decisions/061_precise_synchronous_exceptions.md).
-Los resultados físicos de la revisión anterior conservan carácter histórico y
-no validan este RTL. La campaña física corregida permanece pendiente.
+The November 17, 2026 revision passed 268 regression cases, including 60
+`riscv-tests` programs per architecture. The physical results from the prior revision
+apply to its RTL. The physical campaign for the corrected revision is pending.
+[ADR 061](docs/decisions/061_precise_synchronous_exceptions.md) documents the
+verification scope and exception handling.
 
-Para preparar las cinco ejecuciones físicas por carga y arquitectura, sin
-acceder a la placa, se puede ejecutar el siguiente comando desde el entorno
-configurado del proyecto.
+Run this command from the prepared environment to plan five hardware runs per
+workload and architecture. Planning can run without a board connected.
 
 ```sh
 .venv/bin/python3 scripts/measure_physical_repetitions.py
 ```
 
-La opción `--capture` requiere que una persona lea la consola VGA en cada
-ejecución. Las 50 observaciones previstas se registran en
-`results/physical_repetitions/`. Son repeticiones de ejecución del mismo
-bitstream y no las cinco semillas de ubicación y enrutamiento.
+With `--capture`, an operator reads the VGA console on each run. The script records
+the 50 planned observations in `results/physical_repetitions/`. Each set of five runs
+uses the same bitstream.
 
 ## What is in the box
 
@@ -73,27 +69,25 @@ docs/           architecture reference, ADRs, analysis write-ups, setup guide
 
 ## Quick start
 
-Requirements: Intel Quartus Prime 25.1, Icarus Verilog, Python 3.12 with the pinned
-environment in [`requirements.txt`](requirements.txt) (cocotb 2.0.1), and a
-`riscv-none-elf` toolchain.
+Run setup in Ubuntu 24.04 x86-64 under WSL2 from a clone on a Windows drive, such as
+`/mnt/c/fpga`. It installs or reuses compatible tools, prepares `.venv`, and builds
+the test programs. Review the Altera license before using
+`--accept-quartus-eula` for a new Quartus installation. If Quartus is already
+installed, use `bash setup.sh`. [Quartus Prime Lite downloads and license](https://www.altera.com/downloads/fpga-development-tools/quartus-prime-lite-edition-design-software-version-25-1-windows)
 
 ```bash
-git clone --recurse-submodules https://github.com/Juanes7222/riscv-rv32im-fpga.git
+mkdir -p /mnt/c/fpga
+cd /mnt/c/fpga
+git clone https://github.com/Juanes7222/riscv-rv32im-fpga.git
 cd riscv-rv32im-fpga
-
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-make riscv-tests                             # build the ISA test programs
-make verify-full                             # run every cocotb suite
-
-make setup ARCH=pipeline                      # create the Quartus project
-make flash ARCH=pipeline ELF=build/riscv-tests/rv32ui/add.elf   # synthesize and program
+bash setup.sh --accept-quartus-eula
+make verify-full
 ```
 
-`make help` lists every target. The full workflow, and each configuration knob that has
-to agree between the RTL, the linker scripts and the Quartus project, are documented in
-[`docs/getting_started.md`](docs/getting_started.md).
+Make picks up the configured tool paths in each terminal. Use `bash setup.sh --update`
+to refresh the Ubuntu packages used by the project, or `bash setup.sh --software-only`
+for compilation, simulation, and PDF reports on native Ubuntu or WSL2.
+[Getting started](docs/getting_started.md)
 
 ## Thesis campaign
 

@@ -242,7 +242,7 @@ def main(argv=None):
     parser.add_argument("--run-tests", action="store_true")
     parser.add_argument("--strict", action="store_true", help="Reject incomplete or stale evidence")
     parser.add_argument("--render", action="store_true", help="Compile standalone figures to PDF")
-    parser.add_argument("--compiler", default="pdflatex.exe" if shutil.which("pdflatex.exe") else "pdflatex")
+    parser.add_argument("--compiler", default="pdflatex" if shutil.which("pdflatex") else "pdflatex.exe")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     source, output = args.results_dir.resolve(), args.output_dir.resolve()

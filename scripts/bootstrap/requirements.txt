@@ -1,0 +1,11 @@
+# Runtime and verification dependencies of this repository.
+cocotb==2.0.1
+et_xmlfile==2.0.0
+find_libpython==0.5.1
+iniconfig==2.3.0
+openpyxl==3.1.5
+packaging==26.2
+pluggy==1.6.0
+pyelftools==0.32
+Pygments==2.20.0
+pytest==9.0.3

@@ -1,0 +1,3 @@
+/setup.sh text eol=lf
+/scripts/bootstrap/*.sh text eol=lf
+/scripts/project-env.sh text eol=lf

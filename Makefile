@@ -37,6 +37,12 @@ FIT_SUMMARY = $(SYNTH_DIR)/output_files/$(PROJECT).fit.summary
 # makefiles need cocotb-config in the PATH, so the thesis targets prepend it.
 VENV_PY = .venv/bin/python3
 VENV_BIN = $(CURDIR)/.venv/bin
+
+# setup.sh records the tool directories locally so a new shell can run make.
+BOOTSTRAP_TOOL_PATH ?= $(file <build/bootstrap/tool-path)
+ifneq ($(BOOTSTRAP_TOOL_PATH),)
+export PATH := $(VENV_BIN):$(BOOTSTRAP_TOOL_PATH):$(PATH)
+endif
 REPORT_DIR ?= build/reports/latest
 VGA_TIMING_DIR ?= build/vga_timing/$(ARCH)
 REPORT_FLAGS ?= --render

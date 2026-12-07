@@ -7,55 +7,98 @@ the reference for working on the project.
 
 ---
 
-## 1. Prerequisites
+## 1. Automated setup
 
-| Tool | Version used | Notes |
-|---|---|---|
-| Intel Quartus Prime | 25.1 (Lite Edition) | Targets Cyclone V `5CSEMA5F31C6` |
-| Icarus Verilog | 12.0 | Simulation backend for cocotb |
-| Python | 3.12 | Repository-local virtualenv in `.venv/` |
-| cocotb | 2.0.1 | Pinned in `requirements.txt` |
-| `riscv-none-elf-gcc` | 14.2.0 (xPack) | Builds the ISA test suite and the benchmarks |
-| GNU Make | any recent | The root `Makefile` is the entry point for every flow |
+The FPGA workflow runs on Ubuntu 24.04 x86-64 under WSL2 and uses Quartus on
+Windows for the DE1-SoC. On a new Windows machine, install Ubuntu from an
+administrator PowerShell window, restart if prompted, then open Ubuntu and
+complete its first-launch prompts. [Microsoft WSL installation guide](https://learn.microsoft.com/windows/wsl/install)
 
-The Quartus command-line tools must be reachable as `quartus_sh`, `quartus_pgm` and
-`quartus_stp`. On a Windows Quartus installation under WSL they are named
-`quartus_sh.exe` and friends; the root `Makefile` already uses the `.exe` names for
-that reason. Adjust the `QUARTUS_*` variables at the top of the `Makefile` if your
-installation exposes them without the suffix.
+```powershell
+wsl --install -d Ubuntu-24.04
+```
 
-`requirements.txt` also pins a large set of unrelated packages from the development
-machine. Installing it wholesale is harmless but unnecessary; the simulation only needs
-`cocotb`, `pytest` and `pyelftools`, and the screen-artifact generation needs
-`openpyxl`.
-
-## 2. Getting the sources
+Clone from Ubuntu onto a Windows drive in a path without spaces. If the Ubuntu
+image lacks Git, run `sudo apt-get update && sudo apt-get install -y git` before
+cloning. Setup requests `sudo` when it needs Ubuntu packages. Windows may request
+administrator permission to install the USB-Blaster II driver.
 
 ```bash
-git clone --recurse-submodules https://github.com/Juanes7222/riscv-rv32im-fpga.git
+mkdir -p /mnt/c/fpga
+cd /mnt/c/fpga
+git clone https://github.com/Juanes7222/riscv-rv32im-fpga.git
 cd riscv-rv32im-fpga
+bash setup.sh
 ```
 
-Two submodules are used:
+The script prepares the pinned `riscv-tests` and CoreMark submodules, Python
+3.12 with cocotb 2.0.1 and the project's dependencies, Icarus Verilog, xPack
+RISC-V GCC 14.2.0, Quartus Prime Lite 25.1 build 1129 with Cyclone V, and a
+PDF LaTeX toolchain. It builds the ISA tests, synthetic programs and CoreMark,
+creates missing Quartus projects and runs smoke checks. Run `make verify-full`
+from the clone to run the RV32IM regression suites. The progress display
+shows the stage, elapsed time for long steps and download progress in a
+terminal. Find the detailed log under `build/bootstrap/setup-*.log`.
 
-- `verification/riscv-tests` — the official RISC-V ISA test suite, pinned to a fixed
-  commit so that the verification results are reproducible.
-- `programs/coremark/src` — the EEMBC CoreMark source, ported to bare metal in
-  `programs/coremark/`.
+### Installing Quartus on a new Windows machine
 
-## 3. Python environment
+If Quartus with Cyclone V is already installed, `bash setup.sh` reuses it.
+Use `--quartus-dir` with the version directory, such as
+`/mnt/d/Altera/25.1std`, to select a custom installation. For a new install,
+review the license and run `bash setup.sh --accept-quartus-eula`. The script
+tries the official direct download. If Altera requires signing in, download
+both files from the Individual Files section of the Windows download page.
+[Quartus Prime Lite 25.1 downloads](https://www.altera.com/downloads/fpga-development-tools/quartus-prime-lite-edition-design-software-version-25-1-windows)
 
-The cocotb Makefiles call `cocotb-config`, so the virtualenv has to be on `PATH`:
+- `QuartusLiteSetup-25.1std.0.1129-windows.exe`
+- `cyclonev-25.1std.0.1129.qdz`
+
+Keep the files together on a Windows drive and run:
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+bash setup.sh --accept-quartus-eula --quartus-files /mnt/c/fpga/downloads
 ```
 
-The root `Makefile` invokes `.venv/bin/python3` directly for the report and
-cross-validation scripts, so the virtualenv must live at `.venv/` in the repository
-root.
+The script verifies both files against Altera's published checksums before
+launching the installer. It checks the device database and USB-Blaster II
+driver on Windows. To check a connected and powered board, run
+`make frequency-jtag` after setup.
+
+### Software-only setup, updates, and checks
+
+```bash
+bash setup.sh --software-only          # Ubuntu 24.04 x86-64, native or WSL2
+bash setup.sh --update                 # Update the Ubuntu packages used by the project
+bash setup.sh --check                  # Validate the full existing environment
+bash setup.sh --check --software-only  # Validate compiler, simulator and PDF tools
+```
+
+Pass `--software-only --update` to update the software-only environment. The
+setup uses the Python, GCC, and Quartus versions pinned by the project. Run
+`bash setup.sh` again after pulling project changes to apply updated pins.
+
+Run setup again after an interrupted installation to reuse compatible tools and
+verified downloads. The script backs up an incompatible `.venv` under
+`build/bootstrap/` before replacing it. Setup reports unexpected submodule
+revisions for review in Git.
+
+## 2. Using the prepared environment
+
+The root Makefile loads the configured tool directories in every terminal.
+For direct Python commands, cocotb tools, or Makefiles in a subdirectory,
+activate the environment in the current Bash session:
+
+```bash
+source scripts/project-env.sh
+```
+
+## 3. Project dependencies
+
+The setup installs the pinned project packages from
+[`scripts/bootstrap/requirements.txt`](../scripts/bootstrap/requirements.txt).
+The `.venv` is local to the clone. The `riscv-tests` submodule supplies the
+upstream ISA sources and nested test environment, while `programs/coremark/src`
+provides the upstream EEMBC sources for the repository's bare-metal port.
 
 ## 4. Building the ISA test programs
 
@@ -98,8 +141,7 @@ re-running the simulations:
 make report-quick
 ```
 
-This writes `results/results_report.md`, `results/results_latex.tex` and the CSV files
-under `results/`.
+This writes the report, tables, and rendered figures to `build/reports/latest/`.
 
 ## 6. Synthesis
 
@@ -140,11 +182,19 @@ make flash ARCH=pipeline ELF=build/coremark/coremark.elf
 regeneration of `mem_config.vh`, synthesis, and programming. To rebuild a program
 image without synthesizing, use `make mem ELF=...`.
 
-For CoreMark, build it first:
+Use the root Makefile to rebuild the CoreMark hardware workload or run its smoke tests.
 
 ```bash
-make -C programs/coremark                 # performance run, 2000 iterations
-make -C programs/coremark ITERATIONS=3 TOTAL_DATA_SIZE=120   # simulation-sized run
+make prepare-coremark
+make verify-coremark
+```
+
+For a smaller workload during simulation, activate the environment and build
+with the iteration count and data size you need.
+
+```bash
+source scripts/project-env.sh
+make -C programs/coremark ITERATIONS=3 TOTAL_DATA_SIZE=120
 ```
 
 The CoreMark memory map and the reason its `.tohost` symbol sits at `0x6000`
