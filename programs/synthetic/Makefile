@@ -10,7 +10,6 @@
 # benchmark.
 
 RISCV_GCC ?= riscv-none-elf-gcc
-RISCV_OBJCOPY ?= riscv-none-elf-objcopy
 
 MARCH ?= rv32im
 MABI  ?= ilp32
@@ -26,9 +25,11 @@ CFLAGS := -march=$(MARCH) -mabi=$(MABI) -O2 -nostdlib -nostartfiles \
 .PHONY: all clean
 all: $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(PROGRAMS)))
 
-$(BUILD_DIR)/%.elf: %.S $(LINKER_SCRIPT)
-	@mkdir -p $(BUILD_DIR)
+$(BUILD_DIR)/%.elf: %.S $(LINKER_SCRIPT) | $(BUILD_DIR)
 	$(RISCV_GCC) $(CFLAGS) -o $@ $<
+
+$(BUILD_DIR):
+	@mkdir -p $@
 
 clean:
 	rm -f $(BUILD_DIR)/*.elf

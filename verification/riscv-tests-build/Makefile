@@ -67,15 +67,7 @@ rv32m: $(ELFS_RV32M)
 rv32mi: $(ELFS_RV32MI)
 	@echo "[riscv-tests] RV32MI: $(words $(TESTS_RV32MI)) tests compiled → $(BUILD_DIR)/rv32mi/"
 
-$(BUILD_DIR)/rv32ui/%.elf: $(ISA_DIR)/rv32ui/%.S
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $< -o $@
-
-$(BUILD_DIR)/rv32um/%.elf: $(ISA_DIR)/rv32um/%.S
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $< -o $@
-
-$(BUILD_DIR)/rv32mi/%.elf: $(ISA_DIR)/rv32mi/%.S
+$(BUILD_DIR)/%.elf: $(ISA_DIR)/%.S
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $< -o $@
 

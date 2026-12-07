@@ -21,13 +21,12 @@ HL_TB := tb_stage_highlight
 PIPE_HL_TB  := tb_pipeline_stage_highlight
 PIPE_HL_RTL := ../../rtl/pipeline/screen_writer_pipeline.sv
 
-TABLE_TB  := tb_vga_table
-TABLE_RTL := ../../rtl/pipeline/screen_writer_pipeline.sv \
-             ../../rtl/single_cycle/screen_writer_sc.sv
-
-PANEL_TB  := tb_vga_panel
-PANEL_RTL := ../../rtl/pipeline/screen_writer_pipeline.sv \
-             ../../rtl/single_cycle/screen_writer_sc.sv
+TABLE_TB := tb_vga_table
+PANEL_TB := tb_vga_panel
+SNAPSHOT_RTL := ../../rtl/shared/debug_snapshot_cdc.sv \
+                ../../rtl/shared/reset_release_sync.sv
+SCREEN_WRITERS := ../../rtl/pipeline/screen_writer_pipeline.sv \
+                  ../../rtl/single_cycle/screen_writer_sc.sv $(SNAPSHOT_RTL)
 
 # The shadow memories include ../shared/mem_config.vh, so the include path
 # of the shared directory is needed.  MEM_CONFIG_VH switches the memory
@@ -48,41 +47,36 @@ ROM_IMG := ../../build/vga_rom_shadow.mem
 
 all: run
 
+define run_test
+$(SIM) -g2012 $(3) -o $(1).vvp $(1).sv $(2)
+$(VVP) $(1).vvp
+endef
+
 run: run-step run-palette run-highlight run-shadow run-rom run-table run-panel
-	$(SIM) -g2012 -o $(TB).vvp $(TB).sv $(RTL)
-	$(VVP) $(TB).vvp
+	$(call run_test,$(TB),$(RTL) $(SNAPSHOT_RTL))
 
 run-step:
-	$(SIM) -g2012 -o $(STEP_TB).vvp $(STEP_TB).sv $(STEP_RTL)
-	$(VVP) $(STEP_TB).vvp
+	$(call run_test,$(STEP_TB),$(STEP_RTL))
 
 run-palette:
-	$(SIM) -g2012 -o $(PALETTE_TB).vvp $(PALETTE_TB).sv $(PALETTE_RTL)
-	$(VVP) $(PALETTE_TB).vvp
+	$(call run_test,$(PALETTE_TB),$(PALETTE_RTL))
 
 run-highlight:
-	$(SIM) -g2012 -o $(HL_TB).vvp $(HL_TB).sv $(RTL)
-	$(VVP) $(HL_TB).vvp
-	$(SIM) -g2012 -o $(PIPE_HL_TB).vvp $(PIPE_HL_TB).sv $(PIPE_HL_RTL)
-	$(VVP) $(PIPE_HL_TB).vvp
+	$(call run_test,$(HL_TB),$(RTL) $(SNAPSHOT_RTL))
+	$(call run_test,$(PIPE_HL_TB),$(PIPE_HL_RTL) $(SNAPSHOT_RTL))
 
 run-shadow:
-	$(SIM) -g2012 $(SHADOW_NOIMG) $(SHADOW_INC) -o $(SHADOW_TB).vvp $(SHADOW_TB).sv $(SHADOW_RTL)
-	$(VVP) $(SHADOW_TB).vvp
-	$(SIM) -g2012 $(SHADOW_NOIMG) $(SHADOW_INC) -o $(MIRROR_TB).vvp $(MIRROR_TB).sv $(MIRROR_RTL)
-	$(VVP) $(MIRROR_TB).vvp
+	$(call run_test,$(SHADOW_TB),$(SHADOW_RTL),$(SHADOW_NOIMG) $(SHADOW_INC))
+	$(call run_test,$(MIRROR_TB),$(MIRROR_RTL),$(SHADOW_NOIMG) $(SHADOW_INC))
 
 run-rom: $(ROM_IMG)
-	$(SIM) -g2012 $(SHADOW_INC) -DIMEM_FILE=\"$(abspath $(ROM_IMG))\" -o $(ROM_TB).vvp $(ROM_TB).sv $(ROM_RTL)
-	$(VVP) $(ROM_TB).vvp
+	$(call run_test,$(ROM_TB),$(ROM_RTL),$(SHADOW_INC) -DIMEM_FILE=\"$(abspath $(ROM_IMG))\")
 
 run-table:
-	$(SIM) -g2012 -o $(TABLE_TB).vvp $(TABLE_TB).sv $(TABLE_RTL)
-	$(VVP) $(TABLE_TB).vvp
+	$(call run_test,$(TABLE_TB),$(SCREEN_WRITERS))
 
 run-panel:
-	$(SIM) -g2012 -o $(PANEL_TB).vvp $(PANEL_TB).sv $(PANEL_RTL)
-	$(VVP) $(PANEL_TB).vvp
+	$(call run_test,$(PANEL_TB),$(SCREEN_WRITERS))
 
 $(ROM_IMG):
 	@mkdir -p $(dir $@)

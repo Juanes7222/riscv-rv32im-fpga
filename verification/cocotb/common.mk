@@ -2,15 +2,12 @@
 #
 # Shared Makefile fragment for cocotb-based RTL verification.
 #
-# Per-design Makefiles should include this at the end after setting:
-#   TOPLEVEL, COCOTB_TEST_MODULES, VERILOG_SOURCES
-# and optionally:
-#   COCOTB_PYTHONPATH, PYTHONPATH
+# Each suite selects its top level, Python tests and import path.
 
 TOPLEVEL_LANG  = verilog
 SIM            = icarus
 
-REPO_ROOT    = $(shell git rev-parse --show-toplevel)
+REPO_ROOT    := $(shell git rev-parse --show-toplevel)
 RTL_ROOT     = $(REPO_ROOT)/rtl
 SCRIPTS_ROOT = $(REPO_ROOT)/scripts
 BUILD_DIR    = $(REPO_ROOT)/build
@@ -70,6 +67,22 @@ SHARED_VGA_SRCS = \
     $(RTL_ROOT)/shared/vga_mem_shadow.sv \
     $(RTL_ROOT)/shared/vga_rom_shadow.sv
 
+SINGLE_CYCLE_SRCS = $(addprefix $(RTL_ROOT)/single_cycle/, \
+    instruction_memory.sv data_memory.sv control_unit.sv pc.sv \
+    screen_writer_sc.sv top_single_cycle.sv)
+
+PIPELINE_SRCS = $(addprefix $(RTL_ROOT)/pipeline/, \
+    instruction_memory_pipe.sv data_memory_pipe.sv control_unit.sv \
+    if_id_register.sv id_ex_register.sv ex_mem_register.sv mem_wb_register.sv \
+    hazard_detection.sv forwarding_unit.sv pc_unit.sv \
+    screen_writer_pipeline.sv top_pipeline.sv)
+
+VERILOG_SOURCES = $(SHARED_SRCS) $(SHARED_VGA_SRCS) $(RTL_ROOT)/shared/program_loader.sv \
+    $(if $(filter top_pipeline,$(TOPLEVEL)),$(PIPELINE_SRCS),$(SINGLE_CYCLE_SRCS))
+
+export COCOTB_PYTHONPATH := $(COCOTB_IMPORT_PATH)
+export PYTHONPATH := $(COCOTB_PYTHONPATH)$(if $(COCOTB_EXTRA_PYTHONPATH),:$(COCOTB_EXTRA_PYTHONPATH)):$(PYTHONPATH)
+
 export REPO_ROOT
 export SCRIPTS_ROOT
 export BUILD_DIR
@@ -82,14 +95,7 @@ include $(shell cocotb-config --makefiles)/Makefile.sim
 # The simulation images only need to exist when the simulator starts; each
 # test regenerates them for the ELF it exercises.  The two memories have
 # separate decoders, so each gets its own image (ADR 047).
-$(SIM_IMEM): $(SIM_TEST_ELF)
-	@mkdir -p $(SIM_MEM_DIR)
-	python3 $(SCRIPTS_ROOT)/elf_to_mem_split.py $< \
-		--imem-depth $(IMEM_DEPTH) --imem-out $(SIM_IMEM) \
-		--dmem-depth $(DMEM_DEPTH) --dmem-out $(SIM_DMEM)
-
-$(SIM_DMEM): $(SIM_TEST_ELF)
-	@mkdir -p $(SIM_MEM_DIR)
+$(SIM_IMEM) $(SIM_DMEM) &: $(SIM_TEST_ELF)
 	python3 $(SCRIPTS_ROOT)/elf_to_mem_split.py $< \
 		--imem-depth $(IMEM_DEPTH) --imem-out $(SIM_IMEM) \
 		--dmem-depth $(DMEM_DEPTH) --dmem-out $(SIM_DMEM)

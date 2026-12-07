@@ -69,7 +69,7 @@ LDFLAGS += -T $(LINK_SCRIPT)
 LDFLAGS += -Wl,-Map=$(MAP)
 LDFLAGS += -Wl,--gc-sections
 
-.PHONY: all clean size mem FORCE
+.PHONY: all clean disasm size mem FORCE
 
 FORCE:
 
@@ -79,7 +79,7 @@ $(OBJ_DIR)/build_flags: FORCE | $(OBJ_DIR)
 
 $(ALL_OBJS): $(OBJ_DIR)/build_flags $(SRC_DIR)/coremark.h
 
-all: $(ELF) mem
+all: mem
 
 # CoreMark source objects
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c core_portme.h | $(OBJ_DIR)

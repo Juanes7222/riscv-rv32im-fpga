@@ -35,7 +35,9 @@ The script prepares the pinned `riscv-tests` and CoreMark submodules, Python
 3.12 with cocotb 2.0.1 and the project's dependencies, Icarus Verilog, xPack
 RISC-V GCC 14.2.0, Quartus Prime Lite 25.1 build 1129 with Cyclone V, and a
 PDF LaTeX toolchain. It builds the ISA tests, synthetic programs and CoreMark,
-creates missing Quartus projects and runs smoke checks. Run `make verify-full`
+creates missing Quartus projects and runs smoke checks. GNU Make 4.3 or later
+is required for the rules that generate both memory images in one invocation.
+Run `make verify-full`
 from the clone to run the RV32IM regression suites. The progress display
 shows the stage, elapsed time for long steps and download progress in a
 terminal. Find the detailed log under `build/bootstrap/setup-*.log`.

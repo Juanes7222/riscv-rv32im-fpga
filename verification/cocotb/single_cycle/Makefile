@@ -8,22 +8,7 @@
 TOPLEVEL             = top_single_cycle
 COCOTB_TEST_MODULES  = test_cpi_one,test_step_mode,test_program_loader
 
-VERILOG_SOURCES = \
-    $(SHARED_SRCS) \
-    $(SHARED_VGA_SRCS) \
-    $(RTL_ROOT)/shared/program_loader.sv \
-    $(RTL_ROOT)/single_cycle/instruction_memory.sv \
-    $(RTL_ROOT)/single_cycle/data_memory.sv \
-    $(RTL_ROOT)/single_cycle/control_unit.sv \
-    $(RTL_ROOT)/single_cycle/pc.sv \
-    $(RTL_ROOT)/single_cycle/screen_writer_sc.sv \
-    $(RTL_ROOT)/single_cycle/top_single_cycle.sv
-
-# cocotb 2.0.1 VPI uses PYTHONPATH.  We need three entries so that:
-#   - test_cpi_one resolves to ./test/test_cpi_one.py,
-#   - tohost and conftest resolve to ../common/{tohost,conftest}.py,
-#   - the existing cocotb site-packages stays reachable.
-export PYTHONPATH := $(PWD)/test:$(PWD)/../common:$(PWD)/../../../.venv/lib/python3.12/site-packages:$(PYTHONPATH)
-export COCOTB_PYTHONPATH := $(PWD)/test:$(PWD)/../common
+COCOTB_IMPORT_PATH = $(CURDIR)/test:$(CURDIR)/../common
+COCOTB_EXTRA_PYTHONPATH = $(REPO_ROOT)/.venv/lib/python3.12/site-packages
 
 include ../common.mk
