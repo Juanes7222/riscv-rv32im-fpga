@@ -1,73 +1,73 @@
-# Protocolo de medición
+# Measurement protocol
 
-> Protocolo de la campaña archivada. [Flujo de reproducción vigente](report_generation.md)
+> Protocol of the archived campaign. [Current reproduction flow](report_generation.md)
 
-> Instrumentación vigente: retire-inclusive-v2 (ADR 053). Los CSV históricos usan la ventana anterior y no acreditan CRC físicos. Las proyecciones que siguen no sustituyen la nueva campaña.
+> Current instrumentation: retire-inclusive-v2 (ADR 053). Historical CSVs use the earlier window and do not certify physical CRCs. The projections below do not replace the new campaign.
 
-## 1. Tratamientos
+## 1. Treatments
 
-| Tratamiento | Microarquitectura |
+| Treatment | Microarchitecture |
 |---|---|
-| T1 | RV32IM monociclo |
-| T2 | RV32IM segmentado en cinco etapas (IF, ID, EX, MEM, WB) |
+| T1 | Single-cycle RV32IM |
+| T2 | Five-stage pipelined RV32IM (IF, ID, EX, MEM, WB) |
 
-## 2. Instrumentación
+## 2. Instrumentation
 
-Los contadores están incrustados en el propio procesador (`rtl/shared/perf_counter.sv`), son idénticos en ambas microarquitecturas y no realimentan el datapath (ADR 024):
+The counters are embedded in the processor itself (`rtl/shared/perf_counter.sv`), identical in both microarchitectures and not feeding back into the datapath (ADR 024):
 
-| Contador | Definición |
+| Counter | Definition |
 |---|---|
-| `cycle_count` | Ciclos de reloj desde el reinicio hasta que el programa retira la escritura a `tohost`, incluida; el valor queda congelado. |
-| `instr_retired` | Monociclo: un ciclo por instrucción ejecutada. Pipeline: ciclos en los que `valid_wb = 1`, es decir, instrucciones que se retiran sin burbuja. La validez es independiente del opcode NOP. |
+| `cycle_count` | Clock cycles from reset until the program retires the write to `tohost`, inclusive; the value is left frozen. |
+| `instr_retired` | Single-cycle: one cycle per executed instruction. Pipeline: cycles with `valid_wb = 1`, i.e., instructions that retire without a bubble. Validity is independent of the NOP opcode. |
 
-El mismo valor congelado en el silicio es el que muestra la consola VGA, y una aserción del testbench comprueba que coincide con el que reporta la simulación (ADR 042). CoreMark señala el final de la corrida con su propia dirección de tohost (0x6000) y su bitstream se construye con `TOHOST_ADDR=0x6000` (ADR 047), de modo que el RTL vigila la misma dirección y sus contadores congelados también son comparables con los de la simulación.
+The same value frozen in silicon is what the VGA console shows, and a testbench assertion checks that it matches the one reported by simulation (ADR 042). CoreMark signals the end of the run with its own tohost address (0x6000) and its bitstream is built with `TOHOST_ADDR=0x6000` (ADR 047), so the RTL watches the same address and its frozen counters are also comparable with those of simulation.
 
-## 3. Programas de prueba
+## 3. Test programs
 
-| Programa | Propósito |
+| Program | Purpose |
 |---|---|
-| `raw_stress` | Cadena de dependencias RAW: mide la eficacia del forwarding. |
-| `load_use_stress` | Pares load-use: mide la penalización por hazard de datos. |
-| `branch_stress` | Ramas tomadas: mide la penalización por hazard de control. |
-| `m_ext_stress` | Multiplicaciones y divisiones: mide el impacto de la extensión M. |
-| `coremark_iter10` | Benchmark estándar deprocessors embebidos (EEMBC), diez iteraciones. |
+| `raw_stress` | RAW dependency chain: measures forwarding effectiveness. |
+| `load_use_stress` | Load-use pairs: measures the data-hazard penalty. |
+| `branch_stress` | Taken branches: measures the control-hazard penalty. |
+| `m_ext_stress` | Multiplications and divisions: measures the impact of the M extension. |
+| `coremark_iter10` | Standard benchmark for embedded processors (EEMBC), ten iterations. |
 
-## 4. Procedimiento
+## 4. Procedure
 
-1. Verificación funcional de ambas arquitecturas (suites cocotb y `riscv-tests`). Un programa que no pase la verificación no se mide.
-2. Síntesis de las cinco réplicas de cada tratamiento (ver `synthesis_protocol.md`).
-3. Medición del CPI en simulación con los contadores del procesador, con comparación de registros, memoria y conteo contra el modelo de Python cuando VALIDATION_REFERENCE=1. El registro histórico original no incluye esta validación para todos los benchmarks.
-4. Cálculo del throughput de cada réplica como $F_{\max,i}/\mathrm{CPI}$ y del speedup temporal como media de T_monociclo/T_pipeline pareados por índice; T = ciclos/(frecuencia en MHz × 10^6). El emparejamiento es descriptivo y no garantiza menor varianza.
-5. Análisis descriptivo: media, desviación estándar muestral y coeficiente de variación.
+1. Functional verification of both architectures (cocotb suites and `riscv-tests`). A program that fails verification is not measured.
+2. Synthesis of the five replicas of each treatment (see `synthesis_protocol.md`).
+3. CPI measurement in simulation with the processor counters, with register, memory, and count comparison against the Python model when VALIDATION_REFERENCE=1. The original historical record does not include this validation for all benchmarks.
+4. Calculation of each replica's throughput as $F_{\max,i}/\mathrm{CPI}$ and of the timing speedup as the mean of T_monociclo/T_pipeline paired by index; T = ciclos/(frecuencia en MHz × 10^6). Pairing is descriptive and does not guarantee lower variance.
+5. Descriptive analysis: mean, sample standard deviation, and coefficient of variation.
 
-## 5. Variables de respuesta
+## 5. Response variables
 
-| Variable | Fórmula | Origen |
+| Variable | Formula | Source |
 |---|---|---|
-| CPI | $\mathrm{ciclos}/\mathrm{instrucciones}$ | contadores del procesador |
-| IPC | $1/\mathrm{CPI}$ | derivado |
-| Throughput | $F_{\max}/\mathrm{CPI}$ | Timing Analyzer y contadores |
-| Fmax | Timing Analyzer, modelo Slow 85 °C | Quartus |
-| Recursos | ALMs, registros, bloques RAM, DSP, bits de memoria, pines | Fitter |
-| Latencia | Ciclos hasta `tohost` | contadores del procesador |
+| CPI | $\mathrm{ciclos}/\mathrm{instrucciones}$ | processor counters |
+| IPC | $1/\mathrm{CPI}$ | derived |
+| Throughput | $F_{\max}/\mathrm{CPI}$ | Timing Analyzer and counters |
+| Fmax | Timing Analyzer, Slow 85 °C model | Quartus |
+| Resources | ALMs, registers, RAM blocks, DSP, memory bits, pins | Fitter |
+| Latency | Cycles until `tohost` | processor counters |
 
-## 6. Criterio de evaluación de la hipótesis
+## 6. Hypothesis evaluation criterion
 
-Con $n = 5$ implementaciones por tratamiento, el análisis es descriptivo. La siguiente regla adicional no es un intervalo de confianza ni se atribuye retrospectivamente al anteproyecto. La hipótesis $H_1$ se considera sostenida para un programa cuando el extremo inferior de la dispersión del speedup, $\overline{S} - \sigma_{S}$, es mayor que uno; en caso contrario, $H_0$ no se descarta.
+With $n = 5$ implementations per treatment, the analysis is descriptive. The following additional rule is not a confidence interval and is not attributed retrospectively to the preliminary design. Hypothesis $H_1$ is considered supported for a program when the lower end of the speedup dispersion, $\overline{S} - \sigma_{S}$, is greater than one; otherwise, $H_0$ is not discarded.
 
-## 7. Resultados por programa
+## 7. Results by program
 
-| Programa | CPI monociclo | CPI pipeline | Throughput monociclo (MIPS) | Throughput pipeline (MIPS) | Speedup | Resultado |
+| Program | Single-cycle CPI | Pipeline CPI | Single-cycle throughput (MIPS) | Pipeline throughput (MIPS) | Speedup | Result |
 |---|---|---|---|---|---|---|
-| `branch_stress` | 1.0000 | 1.5004 | 49.10 | 41.42 | 0.845 | H0 no descartada |
-| `coremark_iter1` | 1.0001 | 1.2744 | 49.09 | 48.77 | 0.996 | H0 no descartada |
-| `coremark_iter10` | 1.0000 | 1.2780 | 49.10 | 48.63 | 0.991 | H0 no descartada |
-| `load_use_stress` | 1.0000 | 1.8915 | 49.10 | 32.86 | 0.670 | H0 no descartada |
-| `m_ext_stress` | 7.5806 | 7.8377 | 6.48 | 7.93 | 1.233 | H1 sostenida |
-| `raw_stress` | 1.0000 | 1.1273 | 49.10 | 55.13 | 1.125 | H1 sostenida |
+| `branch_stress` | 1.0000 | 1.5004 | 49.10 | 41.42 | 0.845 | H0 not discarded |
+| `coremark_iter1` | 1.0001 | 1.2744 | 49.09 | 48.77 | 0.996 | H0 not discarded |
+| `coremark_iter10` | 1.0000 | 1.2780 | 49.10 | 48.63 | 0.991 | H0 not discarded |
+| `load_use_stress` | 1.0000 | 1.8915 | 49.10 | 32.86 | 0.670 | H0 not discarded |
+| `m_ext_stress` | 7.5806 | 7.8377 | 6.48 | 7.93 | 1.233 | H1 supported |
+| `raw_stress` | 1.0000 | 1.1273 | 49.10 | 55.13 | 1.125 | H1 supported |
 
-## 8. Réplicas
+## 8. Replicas
 
-- Réplicas por arquitectura: 5 (monociclo) y 5 (pipeline).
-- La variabilidad experimental es la de la síntesis: el CPI es determinista en simulación, y el throughput de cada réplica usa el Fmax de esa réplica.
-- La campaña histórica conserva una lectura CoreMark por arquitectura; no acredita cinco ejecuciones físicas ni CRC correctos. La proyección de ciclos deterministas sobre cinco frecuencias es una adaptación metodológica y no sustituye comprobar cada bitstream en placa.
+- Replicas per architecture: 5 (single-cycle) and 5 (pipeline).
+- Experimental variability is that of synthesis: CPI is deterministic in simulation, and each replica's throughput uses that replica's Fmax.
+- The historical campaign keeps one CoreMark reading per architecture; it does not certify five physical runs or correct CRCs. Projecting deterministic cycles onto five frequencies is a methodological adaptation and does not replace checking each bitstream on the board.

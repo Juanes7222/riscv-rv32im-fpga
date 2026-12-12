@@ -1,64 +1,61 @@
-# Preparación de CoreMark antes de medir
+# CoreMark preparation before measuring
 
-Las variantes de campaña son `coremark_iter1` y `coremark_iter10`, ambas con
-`RUN_MODE=PERFORMANCE_RUN` y `TOTAL_DATA_SIZE=2000`. El script
-`measure_benchmarks.py` las compila de forma incremental antes de iniciar las
-simulaciones seleccionadas. La etapa `preflight` hace la misma preparación,
-para detectar un problema antes de las síntesis y las suites largas.
+The campaign variants are `coremark_iter1` and `coremark_iter10`, both with
+`RUN_MODE=PERFORMANCE_RUN` and `TOTAL_DATA_SIZE=2000`. The `measure_benchmarks.py`
+script compiles them incrementally before starting the selected simulations. The
+`preflight` stage does the same preparation, to detect a problem before the
+syntheses and long suites.
 
-La existencia de `build/coremark_iter*/coremark.elf` no acredita que el programa
-corresponda al puerto actual. Antes de simular se comprueba:
+The existence of `build/coremark_iter*/coremark.elf` does not certify that the
+program corresponds to the current port. Before simulating, check:
 
-- El símbolo `coremark_validation` y su registro de 64 bytes.
+- The `coremark_validation` symbol and its 64-byte register.
 - `tohost=0x6000`.
-- El bloque estático de 2000 bytes.
-- Las semillas de rendimiento y el número de iteraciones solicitado.
+- The static block of 2000 bytes.
+- The performance seeds and the requested iteration count.
 
-Estas comprobaciones verifican la configuración del binario. La corrección de
-los CRC y la comparación contra el modelo Python se comprueban durante la
-ejecución, como antes. El modo `--from-csv` conserva su carácter de lectura
-histórica y no recompila programas.
+These checks verify the binary's configuration. CRC correctness and comparison
+against the Python model are checked during execution, as before. The `--from-csv`
+mode retains its character of historical reading and does not recompile programs.
 
-La variante física de 2000 iteraciones se prepara con `make prepare-coremark`
-y también desde el preflight y el capturador de FPGA. Usa las mismas
-comprobaciones del ELF. La captura del estado CRC físico se describe en
-[CoreMark en FPGA](coremark_physical_crc.md).
+The physical 2000-iteration variant is prepared with `make prepare-coremark` and
+also from preflight and the FPGA capturer. It uses the same ELF checks. Capture
+of the physical CRC status is described in [CoreMark on FPGA](coremark_physical_crc.md).
 
-## Error `missing CRC record`
+## `missing CRC record` error
 
-Los binarios antiguos podían usar `tohost=0x5000` y carecer del registro de CRC.
-Su programa llegaba a finalizar, pero el validador devolvía `crc-fail` porque no
-podía acreditar su resultado. No era evidencia de un CRC calculado diferente:
-faltaba el propio registro de validación.
+Older binaries could use `tohost=0x5000` and lack the CRC register. Their program
+could still finish, but the validator returned `crc-fail` because it could not
+certify its result. It was not evidence of a different computed CRC: the
+validation register itself was missing.
 
-Con la preparación integrada, una ejecución normal reconstruye esos binarios.
-Para repetir solo los casos de CoreMark:
+With integrated preparation, a normal run rebuilds those binaries. To repeat
+only the CoreMark cases:
 
 ```sh
 .venv/bin/python3 scripts/measure_benchmarks.py \
   --only coremark_iter1 coremark_iter10
 ```
 
-Para comprobar los casos que previenen la regresión:
+To check the cases that prevent the regression:
 
 ```sh
 .venv/bin/python3 -m unittest verification/test_benchmark_preparation.py
 ```
 
-## Imágenes y logs de simulación
+## Simulation images and logs
 
-La validación pasa a Icarus las imágenes generadas para ese ELF y las mismas
-profundidades con las que se construyeron. Así, el arranque no usa por accidente
-una imagen general de 4096 palabras en una memoria simulada de 16384 palabras.
-El conversor se ejecuta con el intérprete Python activo, incluidas las
-dependencias del entorno virtual.
+Validation passes Icarus the images generated for that ELF and the same depths
+with which they were built. Thus, the boot does not accidentally use a general
+4096-word image in a 16384-word simulated memory. The converter runs with the
+active Python interpreter, including virtual-environment dependencies.
 
-Al ejecutar el medidor directamente, la frecuencia se toma primero de
-`results/results_fmax.csv`, que resume las réplicas de la campaña. El archivo
-histórico `results_synthesis.csv` solo se usa como alternativa si falta el
-primero. La campaña también puede pasar explícitamente `--fmax-csv`.
+When running the measurer directly, frequency is taken first from
+`results/results_fmax.csv`, which summarizes campaign replicas. The historical
+`results_synthesis.csv` file is used only as an alternative if the former is
+missing. The campaign can also pass `--fmax-csv` explicitly.
 
-Cada ejecución conserva el log completo junto a sus CSV, XML y evidencia JSON:
-`results/benchmark_<programa>_<arquitectura>.log`. Los avisos del simulador deben
-interpretarse con el resultado de la prueba: los avisos de soporte parcial de
-`unique case` no equivalen al fallo `missing CRC record`.
+Each run keeps the full log next to its CSVs, XML, and JSON evidence:
+`results/benchmark_<programa>_<arquitectura>.log`. Simulator warnings must be
+interpreted together with the test result: warnings about partial support for
+`unique case` are not equivalent to the `missing CRC record` failure.

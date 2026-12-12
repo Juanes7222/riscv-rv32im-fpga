@@ -1,120 +1,120 @@
-# Análisis del camino crítico: qué mide cada diseño
+# Critical path analysis: what each design measures
 
-Este documento interpreta el resultado medido de la campaña: el pipeline alcanza
-una Fmax un 21.4 % por encima del monociclo (58.74 MHz frente a 48.37 MHz,
-n = 5) y el monociclo, a cambio, ejecuta una instrucción por ciclo.
+This document interprets the measured result of the campaign: the pipeline reaches
+an Fmax 21.4 % above the single-cycle design (58.74 MHz versus 48.37 MHz,
+n = 5) and the single-cycle design, in exchange, executes one instruction per cycle.
 
-La evidencia sale del Timing Analyzer, no de la interpretación:
+The evidence comes from the Timing Analyzer, not from interpretation:
 
 ```console
 $ cd synthesis/pipeline && quartus_sta -t report_paths.tcl
 $ cd synthesis/single_cycle && quartus_sta -t report_paths.tcl
 ```
 
-## 1. Los dos caminos críticos
+## 1. The two critical paths
 
-| | Camino crítico | Retardo de datos | Fmax (n = 5) |
+| | Critical path | Data delay | Fmax (n = 5) |
 |---|---|---|---|
-| Monociclo | `instruction_memory:u_imem\|…~PORT_A_WRITE_ENABLE_REG` → `register_file:u_rf\|regs[28][23]` | 17.4 ns | 48.37 MHz (47.58-48.79) |
+| Single-cycle | `instruction_memory:u_imem\|…~PORT_A_WRITE_ENABLE_REG` → `register_file:u_rf\|regs[28][23]` | 17.4 ns | 48.37 MHz (47.58-48.79) |
 | Pipeline | `mem_wb_register:u_mem_wb\|wb_csr_addr[10]` → `ex_mem_register:u_ex_mem\|mem_alu_result[28]` | 16.6 ns | 58.74 MHz (57.13-60.28) |
 
-### Monociclo, tramo a tramo
+### Single-cycle, segment by segment
 
-| Tramo | Retardo |
+| Segment | Delay |
 |---|---|
-| Reloj → salida de la IMEM (M10K con lectura registrada, ADR 046) | 4.5 ns |
-| Decodificación | 1.3 ns |
-| Lectura del banco de registros | 2.0 ns |
-| Selección del operando A | 2.2 ns |
-| **Multiplicador DSP + adder del resultado** | **7.2 ns** |
-| Mux de salida de la ALU | 2.9 ns |
-| Mux de writeback y captura | 1.0 ns |
+| Clock → IMEM output (M10K with registered read, ADR 046) | 4.5 ns |
+| Decode | 1.3 ns |
+| Register file read | 2.0 ns |
+| Operand A selection | 2.2 ns |
+| **DSP multiplier + result adder** | **7.2 ns** |
+| ALU output mux | 2.9 ns |
+| Writeback mux and capture | 1.0 ns |
 
-El camino del monociclo es **una instrucción completa**: fetch, decodificación,
-lectura del banco, ALU y escritura de vuelta, todo en un ciclo.
+The single-cycle path is **one complete instruction**: fetch, decode,
+register file read, ALU, and write-back, all in one cycle.
 
-### Pipeline, tramo a tramo
+### Pipeline, segment by segment
 
-| Tramo | Retardo |
+| Segment | Delay |
 |---|---|
-| Reloj → MEM/WB | 3.9 ns |
-| Lectura del CSR | 1.5 ns |
-| Mux de writeback y forwarding hacia EX | 2.2 ns |
-| **Multiplicador DSP + adder del resultado** | **7.3 ns** |
-| Mux de salida de la ALU y captura en EX/MEM | 2.6 ns |
+| Clock → MEM/WB | 3.9 ns |
+| CSR read | 1.5 ns |
+| Writeback mux and forwarding to EX | 2.2 ns |
+| **DSP multiplier + result adder** | **7.3 ns** |
+| ALU output mux and capture in EX/MEM | 2.6 ns |
 
-El valor del CSR se reenvía de la etapa de escritura a la de ejecución porque
-el banco de registros no se puede leer y escribir en el mismo ciclo; una
-multiplicación que use ese valor arrastra el retardo del DSP hasta el
-registro EX/MEM.
+The CSR value is forwarded from the write stage to the execute stage because
+the register file cannot be read and written in the same cycle; a
+multiplication using that value drags the DSP delay into the
+EX/MEM register.
 
-## 2. Lo que la campaña anterior no veía (ADR 050)
+## 2. What the previous campaign did not see (ADR 050)
 
-Con las profundidades de memoria que necesita CoreMark (`IMEM_DEPTH = 4096`,
-`DMEM_DEPTH = 1024`, ADR 047) las dos arquitecturas perdían frecuencia: el
-monociclo bajaba a 28-29 MHz y el pipeline a 47-49 MHz. La causa no era la
-memoria sino la **mux de salida compartida de la ALU**: la dirección de carga
-y el objetivo de salto se tomaban de `alu_res`, y el peor arco de esa mux es
-el multiplicador (7.2 ns), que para esos dos usos es un *don't-care* funcional
-(una carga siempre suma, una rama siempre suma).
+With the memory depths that CoreMark needs (`IMEM_DEPTH = 4096`,
+`DMEM_DEPTH = 1024`, ADR 047), both architectures lost frequency: the
+single-cycle design dropped to 28-29 MHz and the pipeline to 47-49 MHz. The cause was not the
+memory but the **shared ALU output mux**: the load address
+and the branch target were taken from `alu_res`, and the worst arc of that mux is
+the multiplier (7.2 ns), which for those two uses is a functional *don't-care*
+(a load always adds, a branch always adds).
 
-El adder dedicado (`alu_sum`, ADR 050) devolvió las cifras a su sitio:
+The dedicated adder (`alu_sum`, ADR 050) restored the figures:
 
-| Diseño | Antes del adder dedicado | Después |
+| Design | Before the dedicated adder | After |
 |---|---|---|
-| Monociclo | 28.15-29.61 MHz | 47.58-48.79 MHz |
+| Single-cycle | 28.15-29.61 MHz | 47.58-48.79 MHz |
 | Pipeline | 46.93-48.65 MHz | 57.13-60.28 MHz |
 
-## 3. Por qué el pipeline gana ahora la frecuencia
+## 3. Why the pipeline now wins on frequency
 
-* El **monociclo** no puede partir su camino: la instrucción entera cabe en
-  un ciclo y el camino crítico es la suma de todos sus tramos.
-* El **pipeline** parte esa misma ruta en cinco etapas, y su camino más
-  largo ya no es una etapa: es el reenvío **CSR (WB) → EX** más la
-  multiplicación, porque la rama se resuelve en EX y el PC necesita ese
-  resultado para buscar la siguiente instrucción.
+* The **single-cycle design** cannot split its path: the whole instruction fits in
+  one cycle and the critical path is the sum of all its segments.
+* The **pipeline** splits that same route into five stages, and its longest
+  path is no longer a single stage: it is the **CSR (WB) → EX** forwarding plus the
+  multiplication, because the branch is resolved in EX and the PC needs that
+  result to fetch the next instruction.
 
-El multiplicador aparece en los dos caminos y es funcional en los dos (en el
-pipeline, un `mul` puede usar el valor de un CSR reenviado). Lo que el
-pipeline no tiene que pagar es la lectura de la IMEM, la decodificación y la
-lectura del banco de registros en el mismo tramo.
+The multiplier appears in both paths and is functional in both (in the
+pipeline, a `mul` can use a forwarded CSR value). What the
+pipeline does not have to pay for is the IMEM read, decode, and
+register file read in the same segment.
 
-## 4. La diferencia estructural en área
+## 4. The structural difference in area
 
-El desglose del fitter (`Fitter Resource Utilization by Entity`) con la
-configuración de la campaña actual:
+The fitter breakdown (`Fitter Resource Utilization by Entity`) with the
+current campaign configuration:
 
-| | Monociclo | Pipeline |
+| | Single-cycle | Pipeline |
 |---|---|---|
 | ALMs | 3 831 | 5 752 |
-| Registros | 4 117 | 5 109 |
-| Bloques RAM | 60 | 44 |
+| Registers | 4 117 | 5 109 |
+| RAM blocks | 60 | 44 |
 | DSP | 10 | 10 |
 | PLL | 2 (VGA + CPU, ADR 049) | 1 (VGA) |
 
-El pipeline usa más ALMs (los registros de las cinco etapas y las redes de
-reenvío) y menos memoria: la memoria de datos del monociclo necesita cuatro
-bloques M10K con lectura de medio ciclo (ADR 048) y la del pipeline cuatro con
-salida registrada.
+The pipeline uses more ALMs (the five-stage registers and the forwarding
+networks) and less memory: the single-cycle data memory needs four
+M10K blocks with half-cycle read (ADR 048) and the pipeline's needs four with
+registered output.
 
-## 5. Lectura para el capítulo de resultados
+## 5. Reading for the results chapter
 
-1. El pipeline gana un 21.4 % de frecuencia (58.74 frente a 48.37 MHz), muy
-   por encima de la dispersión entre réplicas (CV 0.97 % y 2.04 %).
-2. La penalización por hazards sigue siendo de otro orden: el CPI de
-   CoreMark es 1.0000 en el monociclo y 1.4018 en el pipeline, de modo que el
-   **throughput del monociclo sigue siendo mayor**: 48.37/1.0000 = 48.37 MIPS
-   frente a 58.74/1.4018 = 41.91 MIPS (1.15×). En la placa, con el monociclo
-   a 40 MHz (ADR 049) y el pipeline a 50 MHz, la comparación es 40.0 MIPS
-   frente a 35.7 MIPS (1.12×).
-3. La diferencia de frecuencia es, por tanto, real y localizable: el lazo de
-   resolución de ramas en EX del pipeline y la ruta completa de una
-   instrucción en el monociclo. Ninguno de los dos es ruido de síntesis.
+1. The pipeline gains 21.4 % in frequency (58.74 versus 48.37 MHz), well
+   above the spread between replicas (CV 0.97 % and 2.04 %).
+2. The hazard penalty is of another order: the CPI of
+   CoreMark is 1.0000 in the single-cycle design and 1.4018 in the pipeline, so the
+   **single-cycle throughput is still higher**: 48.37/1.0000 = 48.37 MIPS
+   versus 58.74/1.4018 = 41.91 MIPS (1.15×). On the board, with the single-cycle design
+   at 40 MHz (ADR 049) and the pipeline at 50 MHz, the comparison is 40.0 MIPS
+   versus 35.7 MIPS (1.12×).
+3. The frequency difference is therefore real and localizable: the branch
+   resolution loop in the pipeline's EX stage and the complete path of one
+   instruction in the single-cycle design. Neither is synthesis noise.
 
-## 6. Advertencia sobre los datos de junio de 2026
+## 6. Warning about the June 2026 data
 
-Las réplicas de junio de 2026 (36.91 MHz y 56.61 MHz) no son comparables con
-estas: eran de un RTL anterior al rediseño de la consola VGA, en el que las
-memorias sombra de la consola no se inferían como M10K y el monociclo tenía
-17 503 registros. La campaña actual sustituye esos números por los del diseño
-que se va a documentar.
+The June 2026 replicas (36.91 MHz and 56.61 MHz) are not comparable with
+these: they were from an RTL prior to the VGA console redesign, in which the
+console shadow memories were not inferred as M10K and the single-cycle design had
+17 503 registers. The current campaign replaces those numbers with those of the design
+to be documented.

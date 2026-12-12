@@ -1,88 +1,88 @@
-# Corrección de la interfaz VGA
+# VGA interface correction
 
-Se registraron las salidas de vídeo de ambas arquitecturas y se definieron
-sus restricciones temporales. Los informes de TimeQuest pasan de 28 salidas
-VGA sin restricciones a cero. La decisión y sus hipótesis están en
+The video outputs of both architectures were registered and their timing
+constraints were defined. The TimeQuest reports go from 28 unconstrained VGA
+outputs to zero. The decision and its hypotheses are in
 [ADR 059](decisions/059_vga_output_timing.md).
 
-## Comportamiento corregido
+## Corrected behavior
 
-El registro de colores actualiza sus datos en el flanco ascendente del reloj
-de píxel. El reloj enviado al ADV7123 se invierte: su flanco ascendente queda
-medio período después de esa actualización. El borrado y los sincronismos
-se retrasan para acompañar los dos ciclos del generador de texto y el nuevo
-registro de salida. Se conserva el formato de barrido de 1650 por 750 posiciones,
-con una región visible de 1280 por 720 píxeles y sincronismos positivos.
+The color register updates its data on the rising edge of the pixel clock.
+The clock sent to the ADV7123 is inverted: its rising edge falls half a period
+after that update. The blanking and sync pulses are delayed to account for the
+two cycles of the text generator and the new output register. The scan format of
+1650 by 750 positions is retained, with a visible region of 1280 by 720 pixels
+and positive sync pulses.
 
-Las 24 señales de color y `vga_blank_n` usan los requisitos de establecimiento
-y retención del DAC a 3,3 V. `vga_clock` es un reloj generado con destino en
-su puerto físico; el informe incluye su recorrido hasta ese pin. H/V llegan
-directamente al monitor y tienen un límite independiente de latencia de un
-período de píxel, en lugar de requisitos de captura del DAC.
+The 24 color signals and `vga_blank_n` use the setup and hold requirements of
+the DAC at 3,3 V. `vga_clock` is a generated clock with its destination at its
+physical port; the report includes its path to that pin. H/V reach the monitor
+directly and have an independent latency limit of one pixel period, rather than
+DAC capture requirements.
 
-El desfase externo entre datos y reloj tiene un presupuesto de diseño de
-±0,5 ns. No es un dato medido ni extraído de las pistas de la FPGA DE1-SoC.
-Con los requisitos de 0,2 ns de establecimiento y 1,5 ns de retención del
-[ADV7123, tabla 6](https://www.analog.com/media/en/technical-documentation/data-sheets/adv7123.pdf),
-los retardos externos son `-max 0.700` y `-min -2.000`, en ns.
+The external skew between data and clock has a design budget of
+±0,5 ns. It is not a measured value or one extracted from the traces of the
+DE1-SoC FPGA. With the setup and hold requirements of 0,2 ns and 1,5 ns from
+[ADV7123, table 6](https://www.analog.com/media/en/technical-documentation/data-sheets/adv7123.pdf),
+the external delays are `-max 0.700` and `-min -2.000`, in ns.
 
-## Evidencia
+## Evidence
 
-Base: revisión `607043b`. Se compilaron ambos diseños con Quartus Prime
-25.1std.0, semilla 5, memorias de instrucciones/datos de 4096/1024 palabras
-y `TOHOST_ADDR=0x6000`. Los SDC de ambas arquitecturas son idénticos.
-El PLL existente produce aproximadamente 74,24 MHz (período de 13,469 ns),
-con una separación nominal de 6,734 ns entre actualización y muestreo.
+Baseline: revision `607043b`. Both designs were compiled with Quartus Prime
+25.1std.0, seed 5, instruction/data memories of 4096/1024 words, and
+`TOHOST_ADDR=0x6000`. The SDCs of both architectures are identical.
+The existing PLL produces approximately 74,24 MHz (13,469 ns period),
+with a nominal separation of 6,734 ns between update and sampling.
 
-Las seis pruebas de `make verify-timing` pasaron. La nueva prueba recorre
-un cuadro completo: 1.237.500 posiciones, 921.600 píxeles visibles, pulsos
-horizontales de 40 píxeles y un pulso vertical de cinco líneas. Comprueba
-colores en límites de celda, borrado, sincronismos, fase de muestreo y reinicio.
-No se repitieron las 250 ejecuciones de cocotb del cambio anterior; esas
-ejecuciones pertenecen a la evidencia de ADR 058. La integración de los
-dos módulos superiores se verificó mediante compilación completa en Quartus.
+The six `make verify-timing` tests passed. The new test traverses a complete
+frame: 1.237.500 positions, 921.600 visible pixels, horizontal pulses of
+40 pixels, and one vertical pulse of five lines. It checks colors at cell
+boundaries, blanking, sync pulses, sampling phase, and reset. The 250 cocotb
+runs from the previous change were not repeated; those runs belong to the
+evidence of ADR 058. Integration of the two top modules was verified by a full
+Quartus compilation.
 
-Los valores siguientes son los mínimos entre los modelos lento y rápido,
-a 0 y 85 grados Celsius y 1100 mV; corresponden a una implementación por
-arquitectura, no a cinco réplicas experimentales.
+The following values are the minima between the slow and fast models,
+at 0 and 85 degrees Celsius and 1100 mV; they correspond to one implementation
+per architecture, not five experimental replicas.
 
-| Comprobación | Monociclo, ns | Segmentada, ns |
+| Check | Single-cycle, ns | Pipelined, ns |
 |---|---:|---:|
-| Establecimiento global | 1,704 | 2,424 |
-| Retención global | 0,161 | 0,161 |
-| Establecimiento de las 25 salidas al DAC | 2,411 | 2,424 |
-| Retención de las 25 salidas al DAC | 4,857 | 4,843 |
-| Límite máximo de latencia H/V | 3,718 | 2,966 |
-| Límite mínimo de latencia H/V | 4,004 | 4,139 |
-| Bus de inspección, límite de 10 ns | 4,294 | 3,789 |
-| Ancho mínimo de pulso del modelo FPGA | 0,612 | 0,612 |
+| Global setup | 1,704 | 2,424 |
+| Global hold | 0,161 | 0,161 |
+| Setup of the 25 outputs to the DAC | 2,411 | 2,424 |
+| Hold of the 25 outputs to the DAC | 4,857 | 4,843 |
+| H/V maximum latency limit | 3,718 | 2,966 |
+| H/V minimum latency limit | 4,004 | 4,139 |
+| Inspection bus, 10 ns limit | 4,294 | 3,789 |
+| FPGA model minimum pulse width | 0,612 | 0,612 |
 
-Cada esquina informa 25 rutas de establecimiento y 25 de retención al DAC,
-y dos rutas de cada tipo para H/V. No hay asignaciones SDC ignoradas,
-relojes ilegales ni entradas, salidas o relojes sin restricciones. Las
-excepciones de reinicio y sincronizadores continúan delimitadas como en
-ADR 058; las salidas VGA no se excluyen del análisis. Recuperación y remoción
-no presentan rutas activas con esas excepciones y no aportan una holgura medida.
+Each corner reports 25 setup paths and 25 hold paths to the DAC,
+and two paths of each type for H/V. There are no ignored SDC assignments,
+illegal clocks, or unconstrained inputs, outputs, or clocks. The reset and
+synchronizer exceptions remain scoped as in ADR 058; the VGA outputs are not
+excluded from analysis. Recovery and removal show no active paths with those
+exceptions and provide no measured slack.
 
-Los informes completos por esquina, registros de simulación, resúmenes de
-ajuste, bitstreams candidatos, restricciones y hashes se conservan en
-`build/vga_output_timing_2026-11-13/`. `manifest.json` identifica las fuentes
-corregidas y la evidencia. Se preservan los bitstreams originales de campaña.
+The full reports per corner, simulation logs, fit summaries, candidate
+bitstreams, constraints, and hashes are kept in
+`build/vga_output_timing_2026-11-13/`. `manifest.json` identifies the corrected
+sources and the evidence. The original campaign bitstreams are preserved.
 
-## Alcance pendiente de validación física
+## Scope pending physical validation
 
-El resultado temporal depende del presupuesto de ±0,5 ns y del modelo de E/S
-de Quartus para Cyclone V y 3.3-V LVTTL. Deben confirmarse las cargas externas
-y los retardos de placa. También quedan pendientes la programación de estos
-candidatos y la observación del vídeo en la FPGA DE1-SoC; no se ha medido
-el reloj ni la integridad de señal en los pines del DAC.
+The timing result depends on the ±0,5 ns budget and the Quartus I/O model
+for Cyclone V and 3.3-V LVTTL. The external loads and board delays must be
+confirmed. Programming these candidates and observing the video on the DE1-SoC
+FPGA also remain pending; the clock and signal integrity at the DAC pins have
+not been measured.
 
-La tabla 6 del DAC exige pulsos altos y bajos de al menos 2,85 ns para el
-grado de 140 MHz. La forma de onda nominal satisface esa duración, pero el
-informe de ancho de pulso de Quartus recoge los requisitos del dispositivo
-FPGA; no sustituye su comprobación física en el ADV7123. Debe confirmarse
-el grado del componente instalado para la frecuencia utilizada.
+DAC table 6 requires high and low pulses of at least 2,85 ns for the
+140 MHz grade. The nominal waveform meets that duration, but the Quartus pulse
+width report captures the requirements of the FPGA device; it does not replace
+physical check on the ADV7123. The grade of the installed component must be
+confirmed for the frequency used.
 
-Las réplicas y mediciones históricas de la tesis conservan su alcance original.
-Este ajuste posterior no las valida retroactivamente ni actualiza sus cifras
-de frecuencia máxima, recursos o rendimiento.
+The thesis's historical replicas and measurements retain their original scope.
+This later adjustment does not validate them retroactively or update their
+maximum frequency, resource, or performance figures.

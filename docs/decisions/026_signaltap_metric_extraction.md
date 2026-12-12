@@ -213,7 +213,7 @@ These requirements are normative for the experimental protocol:
    - "Processor + memories (excluding SignalTap)"
    - "SignalTap II instrumentation overhead"
 
-   The comparison between monociclo and pipeline uses the processor-only row.
+   The comparison between single-cycle and pipeline uses the processor-only row.
 
 3. **Fmax is extracted from the Timing Analyzer report, not from SignalTap.**
    SignalTap does not affect the critical path. The `quartus_sta` report is the
@@ -221,7 +221,7 @@ These requirements are normative for the experimental protocol:
 
 4. **Timeout of 60 seconds per capture.** If `program_done` does not trigger within
    60 s, the replica is flagged as failed and must be re-run. This maps to the
-   "inestabilidad en las métricas" suspension criterion (Anteproyecto §7.1.7).
+   "instability in the metrics" suspension criterion (Anteproyecto §7.1.7).
 
 5. **Signal preservation:** Since all tapped signals (`cycle_count`, `instr_retired`,
    `program_done`) are registers in `perf_counters.sv`, no `keep` or `preserve`

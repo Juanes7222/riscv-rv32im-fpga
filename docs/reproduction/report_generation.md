@@ -1,42 +1,39 @@
-# Datos, tablas y gráficas reproducibles
+# Reproducible data, tables, and figures
 
-Desde el entorno preparado con [la guía de instalación](../getting_started.md),
-los objetivos del Makefile permiten repetir la campaña o reutilizar sus mediciones.
+From the environment prepared with [the installation guide](../getting_started.md),
+the Makefile targets allow repeating the campaign or reusing its measurements.
 
-| Comando | Uso |
+| Command | Use |
 |---|---|
-| `make thesis` | Sintetiza las cinco semillas por arquitectura, ejecuta las pruebas y los benchmarks, y exporta los artefactos en modo diagnóstico. |
-| `make thesis-quick` | Repite la verificación y los benchmarks, reutilizando las réplicas guardadas. |
-| `make full-campaign` | Añade la validación de CoreMark, la captura en la DE1-SoC y la comprobación estricta de la evidencia. |
-| `make report` | Ejecuta las suites de cocotb y exporta los artefactos con las mediciones guardadas. |
-| `make report-quick` | Exporta con los datos disponibles, sin sintetizar, simular ni acceder a la placa. |
-| `make check-artifacts` | Comprueba los hashes y recalcula las métricas a partir de los CSV publicados. |
+| `make thesis` | Synthesizes the five seeds per architecture, runs the tests and benchmarks, and exports the artifacts in diagnostic mode. |
+| `make thesis-quick` | Repeats verification and benchmarks, reusing saved replicas. |
+| `make full-campaign` | Adds CoreMark validation, capture on the DE1-SoC, and strict evidence checking. |
+| `make report` | Runs the cocotb suites and exports artifacts with saved measurements. |
+| `make report-quick` | Exports with available data, without synthesizing, simulating, or accessing the board. |
+| `make check-artifacts` | Checks hashes and recomputes metrics from published CSVs. |
 
-`make thesis FORCE=1` repite la síntesis, las pruebas y los benchmarks
-aunque haya resultados guardados. Las capturas de placa se reanudan por
-semilla. [Protocolo de captura física](coremark_physical_crc.md)
+`make thesis FORCE=1` repeats synthesis, tests, and benchmarks even if there are
+saved results. Board captures resume by seed. [Physical capture protocol](coremark_physical_crc.md)
 
-La salida predeterminada es `build/reports/latest/`. En `thesis/tables/` se
-guardan las tablas listas para `\input`. En `thesis/figures/diagrams/` se
-guardan las figuras PGFPlots, sus fuentes independientes y, si se activa
-la compilación, sus PDF. Las tablas emplean `booktabs`, `float`, `siunitx`, `graphicx` y `xcolor`.
-Las gráficas usan PGFPlots 1.18. El compilador predeterminado es `pdflatex`
-si está disponible, o `pdflatex.exe` en WSL. También utiliza `standalone`
-y `lmodern` para las figuras independientes.
+The default output is `build/reports/latest/`. `thesis/tables/` holds tables ready
+for `\input`. `thesis/figures/diagrams/` holds PGFPlots figures, their standalone
+sources, and, if compilation is enabled, their PDFs. Tables use `booktabs`, `float`, `siunitx`, `graphicx`, and `xcolor`.
+Figures use PGFPlots 1.18. The default compiler is `pdflatex` if available, or `pdflatex.exe` on WSL. It also uses `standalone`
+and `lmodern` for standalone figures.
 
-Los CSV bajo `results/` conservan los contadores y las métricas derivadas.
-`manifest.json` registra el estado, las incidencias de evidencia y los hashes
-de las entradas y salidas. El texto del manuscrito se redacta por separado.
+The CSVs under `results/` keep counters and derived metrics. `manifest.json`
+records status, evidence issues, and hashes of inputs and outputs. The manuscript
+text is written separately.
 
-Para exportar sin instalar LaTeX, elige una carpeta separada de las mediciones.
+To export without installing LaTeX, choose a folder separate from the measurements.
 
 ```sh
 make report-quick REPORT_FLAGS= REPORT_DIR=build/reports/mi-campaña
 make check-artifacts REPORT_DIR=build/reports/mi-campaña
 ```
 
-Para usar los CSV, réplicas y XML de otra ejecución, indica sus directorios al
-generar y comprobar el paquete.
+To use CSVs, replicas, and XML from another run, indicate their directories when
+generating and checking the package.
 
 ```sh
 .venv/bin/python3 scripts/generate_reports.py \
@@ -48,37 +45,34 @@ generar y comprobar el paquete.
   --output-dir build/reports/mis-datos
 ```
 
-## Procedencia de los datos
+## Data provenance
 
-- Los XML recientes de `verification/cocotb/` tienen prioridad sobre los
-  XML archivados. Los resultados de smoke tests de CoreMark se guardan aparte
-  en `results/coremark_smoke_<arch>.xml`.
-- Los directorios `results/<arch>/replica_<semilla>/` aportan Fmax y recursos
-  de la misma implementación. La aceleración temporal empareja las semillas
-  presentes en ambas arquitecturas. El rendimiento calculado a Fmax es una
-  proyección.
-- `results/results_benchmarks.csv` aporta los ciclos e instrucciones retiradas.
-  El generador recalcula CPI e IPC desde esos enteros. Los benchmarks fallidos
-  conservan sus contadores y su estado en el paquete. El throughput y la
-  aceleración usan las ejecuciones válidas.
-- CoreMark usa la última captura de `results/hardware_<arch>_coremark_v2.csv`.
-  Cuando falta esa captura, la fila histórica de `results/results_coremark.csv`
-  se muestra con el estado de validación correspondiente.
-  [Captura y validación CRC de CoreMark](coremark_physical_crc.md)
-- Las tablas de caminos críticos usan los informes opcionales
-  `results/timing_paths_<arch>.txt` y deben citar la implementación a la que
-  corresponde cada informe.
+- Recent XMLs in `verification/cocotb/` take priority over archived XMLs. CoreMark
+  smoke test results are saved separately in `results/coremark_smoke_<arch>.xml`.
+- The `results/<arch>/replica_<seed>/` directories provide Fmax and resources
+  from the same implementation. Timing speedup pairs seeds present in both
+  architectures. Performance calculated at Fmax is a projection.
+- `results/results_benchmarks.csv` provides cycles and retired instructions.
+  The generator recomputes CPI and IPC from those integers. Failed benchmarks
+  keep their counters and status in the package. Throughput and speedup use the
+  valid runs.
+- CoreMark uses the latest capture from `results/hardware_<arch>_coremark_v2.csv`.
+  When that capture is missing, the historical row of `results/results_coremark.csv`
+  is shown with its corresponding validation status.
+  [CoreMark CRC capture and validation](coremark_physical_crc.md)
+- Critical-path tables use the optional reports `results/timing_paths_<arch>.txt`
+  and must cite the implementation each report corresponds to.
 
-La generación verifica las entradas, las salidas y la compilación solicitada
-en un directorio temporal. Si se detecta un fallo en esa fase, se conserva el
-paquete anterior. Una publicación correcta guarda la versión anterior como
-`latest.previous-*` cuando se usa el destino predeterminado.
+Generation verifies inputs, outputs, and the requested compilation in a
+temporary directory. If a failure is detected at that stage, the previous package
+is kept. A successful publication saves the previous version as
+`latest.previous-*` when the default destination is used.
 
-`make validate-campaign` exige evidencia completa y vigente después de las
-capturas físicas. El modo diagnóstico permite exportar las mediciones
-disponibles y revisar las incidencias en `manifest.json`.
+`make validate-campaign` requires complete and current evidence after physical
+captures. Diagnostic mode allows exporting available measurements and reviewing
+issues in `manifest.json`.
 
-## Pruebas de los generadores
+## Generator tests
 
 ```sh
 make frequency-test

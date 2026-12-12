@@ -1,35 +1,35 @@
-# Captura física de la validación CRC de CoreMark
+# Physical capture of the CoreMark CRC validation
 
-El fallo «physical CoreMark CRC evidence missing» no indica un fallo del
-programador JTAG. Los contadores congelados acreditan finalización; los
-binarios antiguos podían finalizar aunque los CRC fueran incorrectos.
+The «physical CoreMark CRC evidence missing» failure does not indicate a JTAG
+programmer fault. Frozen counters certify completion; older binaries could finish
+even when the CRCs were incorrect.
 
-Se encontró que `build/coremark/coremark.elf`, la carga de 2000 iteraciones
-usada en la placa, seguía sin `coremark_validation`. El flujo ya preparaba las
-variantes de 1 y 10 iteraciones, pero omitía esta variante física. Los datos
-anteriores se conservan sin promoverlos a resultados con CRC válido.
+It was found that `build/coremark/coremark.elf`, the 2000-iteration workload
+used on the board, still lacked `coremark_validation`. The flow already prepared
+the 1- and 10-iteration variants but omitted this physical variant. Previous
+data is preserved without being promoted to results with a valid CRC.
 
-## Preparación y ejecución
+## Preparation and execution
 
-`make prepare-coremark`, el preflight y el capturador preparan incrementalmente
-la carga física: 2000 iteraciones, `PERFORMANCE_RUN`, 2000 bytes de trabajo y
-`tohost=0x6000`. Comprueban el registro CRC y las semillas del ELF. Antes de
-sustituir un ELF obsoleto, lo guardan en `build/coremark/previous/<sha256>.elf`.
-Los smoke tests usan la misma variante, sin crear otra configuración en su
-directorio por accidente.
+`make prepare-coremark`, the preflight, and the capturer incrementally prepare
+the physical workload: 2000 iterations, `PERFORMANCE_RUN`, 2000 bytes of work
+area, and `tohost=0x6000`. They check the CRC register and the ELF seeds. Before
+replacing an obsolete ELF, they save it in `build/coremark/previous/<sha256>.elf`.
+Smoke tests use the same variant, without accidentally creating another
+configuration in their directory.
 
-Para retomar la campaña completa:
+To resume the full campaign:
 
 ```sh
 make full-campaign
 ```
 
-La comparación del manifiesto con el ELF reconstruido invalida las réplicas
-que contienen el binario antiguo: se archivan y recompilan. Las suites y los
-benchmarks cuya procedencia siga coincidiendo se reutilizan. No se modificó
-el RTL para esta captura.
+Comparing the manifest with the rebuilt ELF invalidates replicas containing the
+old binary: they are archived and recompiled. Suites and benchmarks whose
+provenance still matches are reused. The RTL was not modified for this capture.
 
-Si las réplicas ya corresponden al ELF corregido y solo falta medir CoreMark:
+If the replicas already correspond to the corrected ELF and only CoreMark
+remains to be measured:
 
 ```sh
 make measure-hardware ARCH=single_cycle ELF=build/coremark/coremark.elf
@@ -37,53 +37,51 @@ make measure-hardware ARCH=pipeline ELF=build/coremark/coremark.elf
 make validate-campaign
 ```
 
-## Lectura en la consola VGA
+## Reading on the VGA console
 
-1. Soltar reset con KEY[0] y esperar a que finalice la ejecución y se congelen
-   los contadores.
-2. Anotar `CyclesToPass` e `InstrToPass`. Anteponer `0x` a las lecturas en
-   hexadecimal, especialmente si solo contienen cifras numéricas.
-3. Leer **x5**, también llamado **t0**, en la tabla de registros. No leer
-   `Data Write`, que muestra una señal de otra parte del procesador.
-4. Introducir el valor observado cuando lo solicite el capturador.
+1. Release reset with KEY[0] and wait for execution to finish and the counters
+   to freeze.
+2. Write down `CyclesToPass` and `InstrToPass`. Prefix `0x` to hexadecimal
+   readings, especially if they contain only numeric digits.
+3. Read **x5**, also called **t0**, in the register table. Do not read
+   `Data Write`, which shows a signal from another part of the processor.
+4. Enter the observed value when the capturer asks for it.
 
-| x5/t0 observado | Interpretación del puerto corregido |
+| Observed x5/t0 | Interpretation of the corrected port |
 |---|---|
-| `00000001` | Las comprobaciones funcionales CRC terminaron correctamente |
-| `00000003` | El puerto detectó un fallo de validación |
-| Sin lectura | Evidencia pendiente; no se registra un éxito CRC |
+| `00000001` | The CRC functional checks finished successfully |
+| `00000003` | The port detected a validation failure |
+| No reading | Evidence pending; no CRC success is recorded |
 
-`core_validation.c` compara los CRC de listas, matrices y estados con las
-tablas conocidas de CoreMark. `main` devuelve 0 solo si ese registro indica
-éxito. `start.S` transforma esa devolución en 1 o 3, la conserva en x5/t0 y la
-escribe en `tohost`. El bucle final no cambia x5. El estado se lee después de
-que los contadores confirmen el final del programa. Un 1 de un binario antiguo
-sin este contrato no acredita CRC y se rechaza.
+`core_validation.c` compares the CRCs of lists, matrices, and states with the
+known CoreMark tables. `main` returns 0 only if that register indicates success.
+`start.S` transforms that return value into 1 or 3, keeps it in x5/t0, and
+writes it to `tohost`. The final loop does not change x5. The status is read
+after the counters confirm the end of the program. A 1 from an old binary
+without this contract does not certify a CRC and is rejected.
 
-Este método captura **el resultado de las comprobaciones CRC**, mediante el
-estado de salida físico. No captura las palabras CRC individuales ni valida
-el temporizador interno de CoreMark. Las tasas siguen derivándose de ciclos
-y reloj; esta evidencia no declara certificación oficial del benchmark.
+This method captures **the result of the CRC checks**, through the physical exit
+status. It does not capture the individual CRC words or validate CoreMark's
+internal timer. Rates are still derived from cycles and clock; this evidence
+does not claim official benchmark certification.
 
-## Evidencia y reportes
+## Evidence and reports
 
-Antes de programar se ejecuta `check_mem_init.py`, que compara las imágenes de
-memoria compiladas disponibles con las fuentes. Se exige la coincidencia de
-IMEM; si Quartus implementa DMEM en lógica sin exportar su imagen, esa
-limitación permanece en el log y no se declara una lectura de DMEM. La
-captura registra:
+Before programming, `check_mem_init.py` runs and compares the available compiled
+memory images with the sources. IMEM match is required; if Quartus implements
+DMEM in logic without exporting its image, that limitation remains in the log
+and no DMEM reading is claimed. The capture records:
 
-- Ciclos, instrucciones, arquitectura, reloj, dirección de `tohost` y x5/t0.
-- Hashes del RTL, ELF y bitstream, y el protocolo de retiro.
-- ELF y bitstream archivados, y log de comprobación de imágenes.
-- Una observación JSON identificada por su hash en `results/hardware_evidence/`.
+- Cycles, instructions, architecture, clock, `tohost` address, and x5/t0.
+- Hashes of the RTL, ELF, and bitstream, and the retirement protocol.
+- Archived ELF and bitstream, and the image-check log.
+- A JSON observation identified by its hash in `results/hardware_evidence/`.
 
-Los CSV `_v2` amplían su esquema conservando las filas anteriores. La fila más
-reciente de cada arquitectura sustituye la fila histórica solo en el informe
-derivado. El CSV histórico original permanece intacto.
+The `_v2` CSVs extend their schema while keeping earlier rows. The most recent
+row of each architecture replaces the historical row only in the derived
+report. The original historical CSV remains intact.
 
-El generador vuelve a comprobar los hashes, la configuración del ELF, el
-estado observado, los contadores y la correspondencia con las réplicas. Los
-archivos de evidencia forman parte de las entradas del manifiesto del
-informe. Una observación de otra ejecución o un indicador booleano aislado
-no elimina el pendiente de validación.
+The generator re-checks hashes, ELF configuration, observed status, counters,
+and correspondence with replicas. Evidence files are among the inputs to the
+report manifest. An observation from another run or an isolated boolean flag
+does not clear the pending validation.
