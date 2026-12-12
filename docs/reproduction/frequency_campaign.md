@@ -1,149 +1,176 @@
-# Campaña complementaria de frecuencia
+# Complementary frequency campaign
 
-La campaña caracteriza el mayor punto con cierre temporal y validación funcional por programa, arquitectura y semilla. La unidad experimental es una implementación nueva de Quartus para un punto de reloj. El ajuste de la PLL vuelve a ejecutar el Fitter, por lo que el resultado se limita a la rejilla y al flujo registrados. Las mediciones físicas originales a 40 y 50 MHz conservan su propia procedencia.
+The campaign characterizes the highest point with timing closure and functional validation by program, architecture, and seed. The experimental unit is a fresh Quartus implementation for one clock point. Adjusting the PLL re-runs the Fitter, so the result is limited to the recorded grid and flow. The original physical measurements at 40 and 50 MHz retain their own provenance.
 
-## Campaña completa
+## Full campaign
 
-Desde Bash o WSL, con la DE1-SoC y VGA disponibles cuando se requieran lecturas:
+From Bash or WSL, with the DE1-SoC and VGA available when readings are required:
 
 ```bash
-make frequency-plan
-make frequency-run
+make frequency-plan FREQUENCY_ID=mi-campana
+make frequency-run FREQUENCY_ID=mi-campana
 ```
 
-`frequency-plan` es de solo lectura. Audita las combinaciones disponibles en
-`fc-seed1`, contrasta las entradas actuales con las archivadas, muestra las
-combinaciones y arranques por completar y estima la concurrencia. La validación
-de la versión instalada se realiza al iniciar. La planificación y las pruebas
-pueden ejecutarse con Quartus y la tarjeta desconectados.
+`frequency-plan` is read-only. It audits the available combinations in the
+indicated campaign, compares current inputs with archived ones, shows the
+combinations and boots still pending, and estimates concurrency. The installed
+version is validated at startup. Planning and tests can be run with Quartus and
+the board disconnected.
 
-`frequency-run` inicializa o reanuda `fc-full`. Congela las entradas de las 50
-combinaciones, incorpora los candidatos y arranques verificables de
-`fc-seed1` y conserva el origen de cada artefacto. La versión requerida para
-esta reutilización es Quartus Prime Lite 25.1std.0 build 1129 con cuatro
-hilos de Fitter. Si varían la rejilla, las huellas de las entradas o la
-versión, informa la incompatibilidad antes de combinar resultados. El
-protocolo requiere 100 arranques válidos para 50 configuraciones y 25 pares.
-Con la semilla 1 incorporada quedan 40 configuraciones y 80 arranques.
+`frequency-run` initializes or resumes the campaign indicated by `FREQUENCY_ID`.
+It freezes the inputs of the 50 combinations, incorporates verifiable candidates
+and boots from `FREQUENCY_REUSE_FROM` when indicated, and preserves the
+provenance of each artifact. The version required for this reuse is
+Quartus Prime Lite 25.1std.0 build 1129 with four Fitter threads. If the
+grid, input fingerprints, or version differ, it reports incompatibility
+before combining results. The protocol requires 100 valid boots for
+50 configurations and 25 pairs.
 
-| Operación | Comando |
+| Operation | Command |
 |---|---|
-| Iniciar o reanudar | `make frequency-run` |
-| Buscar sin operador o sin placa | `make frequency-run FREQUENCY_BOARD=0` |
-| Acotar la concurrencia | `make frequency-run FREQUENCY_FULL_JOBS=2` |
-| Seguir el progreso en otra terminal | `make frequency-progress FREQUENCY_ID=fc-full FREQUENCY_FOLLOW=1` |
-| Solicitar una pausa ordenada | `make frequency-pause` |
-| Auditar temporal y funcionalmente | `make frequency-status FREQUENCY_ID=fc-full` |
-| Ejecutar únicamente la validación física elegible | `make frequency-observe-all FREQUENCY_ID=fc-full` |
-| Exportar los datos de candidatos | `make frequency-report FREQUENCY_ID=fc-full` |
-| Regenerar el paquete académico | `make frequency-export` |
-| Verificar paquete y evidencia | `make frequency-verify` |
+| Start or resume | `make frequency-run` |
+| Run unattended or without a board | `make frequency-run FREQUENCY_BOARD=0` |
+| Limit concurrency | `make frequency-run FREQUENCY_FULL_JOBS=2` |
+| Follow progress in another terminal | `make frequency-progress FREQUENCY_ID=mi-campana FREQUENCY_FOLLOW=1` |
+| Request an orderly pause | `make frequency-pause FREQUENCY_ID=mi-campana` |
+| Audit timing and functionality | `make frequency-status FREQUENCY_ID=mi-campana` |
+| Run only the eligible physical validation | `make frequency-observe-all FREQUENCY_ID=mi-campana` |
+| Export candidate data | `make frequency-report FREQUENCY_ID=mi-campana` |
+| Regenerate the academic package | `make frequency-export` |
+| Verify package and evidence | `make frequency-verify` |
 
-La terminal muestra la preparación, la reutilización y el inicio y resultado
-de cada candidato. Mientras hay trabajos activos, muestra cada 20 segundos
-la frecuencia, el tiempo transcurrido, la etapa y la última línea del
-registro de la herramienta. Durante una captura física, la salida de los
-candidatos sigue en el archivo de sesión para dejar visibles las preguntas.
-Consulta el progreso desde otra terminal. Con FREQUENCY_FOLLOW=1 se actualiza
-cada 20 segundos y Ctrl+C cierra solo esa consulta.
+The terminal shows preparation, reuse, and the start and result of each
+candidate. While jobs are active, it shows the frequency, elapsed time, stage,
+and the last line of the tool log every 20 seconds. During a physical capture,
+candidate output remains in the session file so the prompts stay visible.
+Check progress from another terminal. With FREQUENCY_FOLLOW=1 it updates every
+20 seconds and Ctrl+C closes only that query.
 
-En una terminal interactiva con JTAG disponible, el flujo presenta un
-candidato cuando ya se han resuelto todos los puntos superiores. Identifica
-el programa, la arquitectura, la semilla, la frecuencia y el arranque
-pendiente. Pon la tarjeta en RUN, mantén KEY[0] y confirma el aviso de la
-terminal. Suelta KEY[0] tras la confirmación de Quartus y sigue el procedimiento
-de lectura de VGA. Las otras combinaciones siguen compilándose mientras se
-espera la intervención. El registro persistente de compilaciones está bajo
-`sessions/` y el operador recibe un solo aviso a la vez. Si el cable no
-aparece al iniciar o la entrada no es interactiva, se completa el trabajo
-temporal que se pueda y se difieren los arranques. Vuelve a ejecutar
-`make frequency-run` cuando la placa y el operador estén disponibles.
+In an interactive terminal with JTAG available, the flow presents a candidate
+once all higher points have been resolved. It identifies the program,
+architecture, seed, frequency, and pending boot. Put the board in RUN, hold
+KEY[0], and confirm the prompt in the terminal. Release KEY[0] after Quartus
+confirms and follow the VGA reading procedure. The other combinations keep
+compiling while waiting for operator intervention. The persistent build log
+is under `sessions/` and the operator receives one prompt at a time. If the
+cable does not appear at startup or the input is not interactive, the timing
+work that can be done is completed and boots are deferred. Run
+`make frequency-run` again when the board and operator are available.
 
-`frequency-pause` señala al flujo en curso desde otra terminal. Los trabajos
-activos disponen de 90 segundos para terminar y sellar su evidencia.
-Al vencer ese plazo se detienen las herramientas pendientes y los intentos
-se conservan con estado `interrupted`. Si el operador está ante un aviso para
-programar, puede pulsar Enter para salir de esa espera tras haber solicitado
-la pausa. Si ya soltó el reinicio, puede terminar la lectura actual.
-Ctrl+C en el flujo integrado interrumpe la captura y aplica el mismo plazo
-a los trabajos activos. Un arranque sin observación sellada se vuelve a
-programar al reanudar.
+`frequency-pause` signals the running flow from another terminal. Active jobs
+have 90 seconds to finish and seal their evidence. When that deadline expires,
+pending tools are stopped and attempts are kept with status `interrupted`.
+If the operator is at a prompt to program, they can press Enter to exit that
+wait after requesting the pause. If they have already released the reset, they
+can finish the current reading. Ctrl+C in the integrated flow interrupts the
+capture and applies the same deadline to active jobs. A boot without sealed
+evidence is rescheduled on resume.
 
-Un registro de herramienta sin crecimiento durante 900 segundos queda como
-`tool_timeout`. Estos estados son errores de infraestructura que mantienen
-el punto pendiente. Al reanudar se usa el punto de restauración del Fitter
-si existe y conserva sus huellas. Una violación temporal sellada se conserva
-como evidencia. Los límites se ajustan con `FREQUENCY_PAUSE_GRACE_SECONDS` y
-`FREQUENCY_TOOL_IDLE_SECONDS`. El cierre del proceso de Windows y la
-exportación parcial pueden añadir tiempo al plazo de pausa.
+A tool log with no growth for 900 seconds is marked as `tool_timeout`. These
+states are infrastructure errors that leave the point pending. On resume, the
+Fitter restoration point is used if it exists and its fingerprints are
+preserved. A sealed timing violation is kept as evidence. The limits are
+adjusted with `FREQUENCY_PAUSE_GRACE_SECONDS` and
+`FREQUENCY_TOOL_IDLE_SECONDS`. Windows process shutdown and partial export can
+add time to the pause deadline.
 
 
-La concurrencia automática reserva un procesador lógico para la interacción,
-usa la memoria disponible de Linux/WSL como aproximación y limita el plan
-a tres procesos. Si la memoria disponible no se conoce comienza con uno.
-`FREQUENCY_FULL_JOBS` permite ajustarla sin afectar la identidad de los
-artefactos. Cambiar los cuatro hilos del Fitter puede alterar el enrutamiento
-e impide reutilizar la semilla 1. Cada compilación escribe en su propio
-proyecto. Reserva espacio para todos los candidatos producidos y supervisa la
-unidad con el plan. Una ejecución sobre Linux/WSL y otra nativa de Windows
-en paralelo quedan fuera del protocolo de publicación y bloqueo de JTAG.
+Automatic concurrency reserves one logical processor for interaction, uses the
+available memory in Linux/WSL as an approximation, and limits the plan to three
+processes. If available memory is unknown it starts with one.
+`FREQUENCY_FULL_JOBS` allows adjusting this without affecting artifact
+identity. Changing the four Fitter threads can alter routing and prevents
+reuse of seed 1. Each build writes to its own project. Reserve space for all
+candidates produced and monitor the unit with the plan. A run on Linux/WSL and
+a native Windows run in parallel fall outside the publication protocol and
+JTAG locking.
 
-La semilla 1 registró medianas de 250 s para Quartus, 7,7 s para TimeQuest
-nominal y 85 s para el barrido VGA tras pasar el análisis nominal. El flujo registra el
-tiempo del operador y de la placa por separado en los arranques nuevos.
-`sessions/*.json` registra tiempo transcurrido y espera por candidatos.
-`data/results.json` incluye los tiempos acumulados por etapa, cuya suma
-puede superar el tiempo real cuando existen trabajos concurrentes. La mejora
-total del rendimiento del flujo se podrá medir al ejecutar las semillas
-pendientes. Se conserva la compilación por ejecutable. Actualizar los MIF de
-un SOF ajustado requeriría demostrar, por separado, la equivalencia de los
-artefactos y de la unidad experimental.
+Seed 1 recorded medians of 250 s for Quartus, 7,7 s for nominal TimeQuest
+and 85 s for the VGA sweep after passing nominal analysis. The flow records
+operator and board time separately for new boots. `sessions/*.json` records
+elapsed time and wait per candidate. `data/results.json` includes accumulated
+times per stage, whose sum can exceed wall-clock time when jobs run
+concurrently. The overall flow performance improvement will be measurable once
+the pending seeds are run. Per-executable builds are preserved. Updating the
+MIFs of an adjusted SOF would require demonstrating, separately, the
+equivalence of the artifacts and of the experimental unit.
 
-## Exportación académica
+## Academic export
 
 ```bash
-make frequency-export FREQUENCY_ID=fc-seed1
-make frequency-verify FREQUENCY_ID=fc-seed1
-make frequency-export FREQUENCY_ID=fc-seed1 FREQUENCY_LATEX=pdflatex.exe
+make frequency-export FREQUENCY_ID=mi-campana
+make frequency-verify FREQUENCY_ID=mi-campana
+make frequency-export FREQUENCY_ID=mi-campana FREQUENCY_LATEX=pdflatex.exe
 ```
 
-`frequency-run` exporta el estado alcanzado al finalizar la sesión. El
-directorio `academic/` tiene el conjunto consolidado con su manifiesto
-SHA-256, CSV de observaciones, candidatos y pares, fuentes LaTeX y PGFPlots
-y `preview.tex`. Puede copiarse a otra máquina y validarse con
+`frequency-run` exports the state reached at the end of the session. The
+`academic/` directory holds the consolidated set with its SHA-256 manifest,
+CSVs of observations, candidates and pairs, LaTeX and PGFPlots sources, and
+`preview.tex`. It can be copied to another machine and validated with
 `make frequency-verify FREQUENCY_PORTABLE=1 FREQUENCY_OUTPUT=/ruta/del/paquete`.
-Sin la opción portable se coteja también la evidencia original de la campaña.
-Para compilar con TeX Live, usa `FREQUENCY_LATEX=pdflatex`. Con MiKTeX en WSL,
-el directorio de exportación debe estar en una ruta visible desde Windows.
-La exportación conserva las fuentes y el registro si falla LaTeX.
+Without the portable option, the campaign's original evidence is also checked.
+To compile with TeX Live, use `FREQUENCY_LATEX=pdflatex`. With MiKTeX on WSL,
+the export directory must be on a path visible from Windows. The export keeps
+the sources and the log if LaTeX fails.
 
-Incorpora las tablas y figuras con los comandos `\input{tables/...}` y
-`\input{figures/...}`. Las tablas emplean `booktabs` y, para los anexos
-largos, `longtable`. Las figuras emplean PGFPlots 1.18. Las comparaciones
-identifican explícitamente las aceleraciones físicas originales, las
-proyecciones históricas a Fmax restringida y las aceleraciones relativas a
-las nuevas frecuencias validadas. Los resultados de una sola semilla cubren
-5 de los 25 pares. El manifiesto registra la cobertura de la campaña.
+Incorporate the tables and figures with the commands `\input{tables/...}` and
+`\input{figures/...}`. Tables use `booktabs` and, for long appendices,
+`longtable`. Figures use PGFPlots 1.18. The comparisons explicitly identify
+the original physical speedups, the historical projections to constrained
+Fmax, and the speedups relative to the newly validated frequencies. Results
+from a single seed cover 5 of the 25 pairs. The manifest records campaign
+coverage.
 
-Las fuentes `*_filas.tex` contienen filas para insertar en tablas del
-manuscrito. `aceleracion_estadisticos_filas.tex` presenta la media, la
-desviación muestral, los extremos y la diferencia entre media y desviación.
-Para verificar una exportación anterior al cambio de formato, primero
-regenera el paquete con `make frequency-export` a partir de sus mediciones.
+The `*_filas.tex` sources contain rows to insert into manuscript tables.
+`aceleracion_estadisticos_filas.tex` presents the mean, the sample standard
+deviation, the extremes, and the difference between the mean and the deviation.
+To verify an export predating the format change, first regenerate the package
+with `make frequency-export` from its measurements.
 
-## Entradas y reloj
+## Inputs and clock
 
-Se requiere GNU Make, Bash, Python 3.10 o posterior con las dependencias de `requirements.txt`, Git y Quartus Prime con soporte Cyclone V para `5CSEMA5F31C6`. El piloto utiliza Quartus Prime Lite 25.1std.0 build 1129. En WSL, mantén el repositorio en una unidad visible desde Windows y las herramientas de Quartus en PATH. Para indicar otras rutas, define `VENV_PY`, `QUARTUS_SH`, `QUARTUS_STA`, `QUARTUS_PGM` o `JTAGCONFIG` al llamar a Make.
+GNU Make, Bash, Python 3.10 or later with the `requirements.txt` dependencies,
+Git, and Quartus Prime with Cyclone V support for `5CSEMA5F31C6` are required.
+The pilot uses Quartus Prime Lite 25.1std.0 build 1129. On WSL, keep the
+repository on a drive visible from Windows and the Quartus tools on PATH. To
+indicate other paths, define `VENV_PY`, `QUARTUS_SH`, `QUARTUS_STA`,
+`QUARTUS_PGM`, or `JTAGCONFIG` when invoking Make.
 
-`make frequency-init` crea un espacio independiente y congela el RTL, las restricciones, el pinout y las entradas de compilación. Obtiene el ELF, IMEM, DMEM y la plantilla de la consola de los archivos históricos de la combinación y comprueba sus SHA-256 contra el manifiesto original. Conserva la referencia funcional y la huella del SOF histórico. Cada candidato construye un proyecto local desde esas entradas. El procedimiento recompila por ELF y conserva `tohost=0x6000` para CoreMark y `0x708` para los sintéticos. Las profundidades físicas siguen siendo 4096 y 1024 palabras.
+`make frequency-init` creates an independent workspace and freezes the RTL,
+constraints, pinout, and build inputs. It obtains the ELF, IMEM, DMEM, and
+console template from the historical files of the combination and checks their
+SHA-256 against the original manifest. It preserves the functional reference
+and the fingerprint of the historical SOF. Each candidate builds a local
+project from these inputs. The procedure recompiles per ELF and keeps
+`tohost=0x6000` for CoreMark and `0x708` for the synthetic ones. Physical
+depths remain 4096 and 1024 words.
 
-La referencia de ambos diseños es de 50 MHz. El monociclo usa la PLL de CPU existente y el segmentado activa una PLL de CPU para esta campaña, incluido el punto de 50 MHz. El segmentado conserva el reloj directo cuando se compila con el flujo histórico. VGA toma su reloj de su propia PLL, referida a la entrada de 50 MHz. La salida de la PLL de CPU se solicita con fase cero y ciclo de trabajo de 50 %. El reinicio se afirma asíncronamente y se libera en el dominio local cuando la PLL está bloqueada. El monociclo conserva las transferencias entre flancos de las memorias.
+The reference of both designs is 50 MHz. The single-cycle design uses the
+existing CPU PLL and the pipelined design enables a CPU PLL for this campaign,
+including the 50 MHz point. The pipelined design keeps the direct clock when
+built with the historical flow. VGA takes its clock from its own PLL, referenced
+to the 50 MHz input. The CPU PLL output is requested with zero phase and a
+50 % duty cycle. Reset is asserted asynchronously and released in the local
+domain when the PLL is locked. The single-cycle design preserves transfers
+between memory clock edges.
 
-La rejilla inicial usa los enteros 40 a 49 MHz para el monociclo y 50 a 63 MHz para el segmentado. Para un objetivo entero (q), se escoge el mayor cociente realizable con contadores enteros y divisor de salida par en el intervalo ((q-1,q]) MHz. Se acota el PFD a 5–50 MHz y el VCO a 600–1600 MHz según el dispositivo y la referencia disponible. La búsqueda matemática ofrece un cociente para cada punto de la rejilla inicial. Quartus selecciona los contadores físicos y el postdivisor del VCO. El manifiesto guarda el cociente solicitado y la cadena ajustada que reporta TimeQuest. Se comprueban el cociente, el período, el flanco de subida y el de bajada con tolerancia de redondeo de 2 ps para la onda. Si el ajuste produce un cociente diferente, el punto queda indeterminado y requiere diagnóstico. La frecuencia utilizada en los cálculos procede de la cadena ajustada. Una medición externa del oscilador sería una variable adicional. [Cyclone V Device Datasheet, tabla 31](https://www.intel.com/programmable/technical-pdfs/683801.pdf)
+The initial grid uses the integers 40 to 49 MHz for the single-cycle design and
+50 to 63 MHz for the pipelined one. For an integer target (q), the highest
+achievable ratio with integer counters and an even output divisor in the
+interval ((q-1,q]) MHz is chosen. The PFD is bounded to 5–50 MHz and the VCO to
+600–1600 MHz according to the device and the available reference. The
+mathematical search offers a ratio for each point of the initial grid. Quartus
+selects the physical counters and the VCO postdivisor. The manifest records the
+requested ratio and the adjusted chain reported by TimeQuest. The ratio,
+period, rising edge, and falling edge are checked with a rounding tolerance of
+2 ps for the waveform. If the fit produces a different ratio, the point is left
+undetermined and requires diagnosis. The frequency used in the calculations
+comes from the adjusted chain. An external measurement of the oscillator would
+be an additional variable. [Cyclone V Device Datasheet, table 31](https://www.intel.com/programmable/technical-pdfs/683801.pdf)
 
-## Compilación y selección
+## Compilation and selection
 
-Desde la raíz del repositorio, con las dependencias en `.venv`:
+From the repository root, with the dependencies in `.venv`:
 
 ```bash
 make frequency-test
@@ -153,17 +180,60 @@ make frequency-status FREQUENCY_ID=mi-piloto
 make frequency-report FREQUENCY_ID=mi-piloto
 ```
 
-El piloto ya inicializado se llama `fc-pilot` y es el valor predeterminado de `FREQUENCY_ID`. Para continuarlo, ejecuta `make frequency-search`. Se repite el mismo comando después de una interrupción. `FREQUENCY_ARGS="--reuse-from ID"` permite conservar compilaciones de otra campaña si coinciden el candidato, la versión, los hilos, las huellas de las entradas de síntesis y las restricciones. Se vuelven a comprobar los informes y el SOF y se conserva el manifiesto de origen.
+The pilot is initialized with `make frequency-init FREQUENCY_ID=mi-piloto`, the
+identifier used in these examples. To continue it, run
+`make frequency-search FREQUENCY_ID=mi-piloto`. The same command is repeated
+after an interruption. `FREQUENCY_ARGS="--reuse-from ID"` allows keeping builds
+from another campaign if the candidate, version, threads, synthesis input
+fingerprints, and constraints match. Reports and the SOF are checked again and
+the source manifest is preserved.
 
-La búsqueda va de mayor a menor y mantiene la semilla fija. El planificador prioriza combinaciones independientes y da paso a las que han recibido menos compilaciones en la sesión. Cada combinación de arquitectura, programa y semilla mantiene como máximo un candidato activo. Las combinaciones independientes se ejecutan en paralelo. Cuando se confirma un punto, los inferiores esperan hasta que exista un fallo funcional verificado. Los errores de infraestructura permanecen sin resolver y se pueden reintentar al reanudar. Un fallo confirmado en placa permite que `make frequency-search` continúe hacia abajo. `FREQUENCY_JOBS` controla la cantidad de proyectos simultáneos y puede cambiarse al reanudar. `FREQUENCY_THREADS` fija los hilos de Quartus por proyecto al inicializar. En un equipo con 12 procesadores lógicos, `FREQUENCY_JOBS=2` reserva capacidad y `FREQUENCY_JOBS=3` permite usar los 12 hilos con el valor predeterminado de cuatro hilos por proyecto. El número de trabajos activos se mantiene dentro del límite configurado en todas las etapas. Se registran por separado los tiempos de preparación, Quartus, huellas de la base ajustada, TimeQuest, barrido VGA, verificación de memoria y sellado. Estos valores aparecen en el registro de búsqueda y en `reports/candidates.csv`. El perfil en `reports/report.json` agrega tiempos por fase de los candidatos nuevos. La suma de tiempos de los trabajos puede superar el tiempo de pared de la campaña porque se ejecutan en paralelo.
+The search goes from highest to lowest and keeps the seed fixed. The scheduler
+prioritizes independent combinations and moves on to those that have received
+fewer builds in the session. Each combination of architecture, program, and
+seed keeps at most one active candidate. Independent combinations run in
+parallel. When a point is confirmed, lower ones wait until a verified
+functional failure exists. Infrastructure errors remain unresolved and can be
+retried on resume. A failure confirmed on the board allows `make frequency-search`
+to continue downward. `FREQUENCY_JOBS` controls the number of simultaneous
+projects and can be changed on resume. `FREQUENCY_THREADS` sets Quartus threads
+per project at initialization. On a machine with 12 logical processors,
+`FREQUENCY_JOBS=2` reserves capacity and `FREQUENCY_JOBS=3` allows using the
+12 threads with the default of four threads per project. The number of active
+jobs stays within the configured limit at all stages. Preparation, Quartus,
+adjusted-base fingerprints, TimeQuest, VGA sweep, memory verification, and
+sealing times are recorded separately. These values appear in the search log
+and in `reports/candidates.csv`. The profile in `reports/report.json` aggregates
+times by phase for new candidates. The sum of job times can exceed the campaign
+wall-clock time because they run in parallel.
 
-Un candidato con evidencia íntegra se reutiliza al reanudar. Cada intento queda en su propio directorio. Si la compilación terminó y su base ajustada conserva las huellas registradas, la recuperación vuelve a ejecutar TimeQuest sobre el SOF existente y conserva los análisis previos. Un error de ejecución, evidencia faltante o discrepancia de reloj deja el punto pendiente de resolver y bloquea la confirmación de cualquier máximo inferior. Si aprueba el extremo superior se informa que se alcanzó el límite de la rejilla.
+A candidate with intact evidence is reused on resume. Each attempt is kept in
+its own directory. If the build finished and its adjusted base retains the
+recorded fingerprints, recovery re-runs TimeQuest on the existing SOF and
+preserves prior analyses. A run error, missing evidence, or clock discrepancy
+leaves the point pending resolution and blocks confirmation of any lower
+maximum. If it passes the upper bound, it is reported that the grid limit was
+reached.
 
-El SDC conserva el reloj de entrada, los relojes derivados, la incertidumbre del dispositivo, las excepciones de reset y sincronizadores, el máximo de 10 ns del bus de captura y los presupuestos del DAC. TimeQuest analiza los modelos lento y rápido a 0 y 85 °C, a 1100 mV. Se requieren holguras no negativas de setup, hold, ancho de pulso, recuperación y remoción cuando hay rutas aplicables, los 25 endpoints del DAC, ambos enlaces de sincronismo del monitor y el bus CPU–VGA. Los informes de transferencias y metastabilidad se conservan junto con la cobertura de endpoints y la revisión de excepciones ignoradas. El reporte de transferencias enumera ambas direcciones de medio ciclo en el monociclo. Se conservan Fmax y Fmax restringida del reloj de CPU por cada modelo que las publica. Las holguras y la cobertura deciden la aceptación.
+The SDC preserves the input clock, derived clocks, device uncertainty, reset
+and synchronizer exceptions, the 10 ns maximum of the capture bus, and DAC
+budgets. TimeQuest analyzes the slow and fast models at 0 and 85 °C, at
+1100 mV. Non-negative setup, hold, pulse width, recovery, and removal slacks
+are required when applicable paths exist, along with the 25 DAC endpoints,
+both monitor synchronization links, and the CPU–VGA bus. Transfer and
+metastability reports are kept together with endpoint coverage and review of
+ignored exceptions. The transfer report lists both half-cycle directions in
+the single-cycle design. Fmax and constrained Fmax of the CPU clock are kept
+for each model that publishes them. Slacks and coverage decide acceptance.
 
-Los candidatos que superan el análisis nominal pasan también por el barrido histórico VGA de 120 casos. El presupuesto de ±0,5 ns debe cumplir para los modelos de carga del proyecto y de 10/10 pF. Se verifica que el cambio de carga altere el modelo y se conserva el barrido completo. Si el análisis nominal ya encuentra una violación, ese candidato se descarta y se ahorra el barrido. Por último se confrontan las imágenes de memoria compiladas mediante `check_mem_init.py`.
+Candidates that pass nominal analysis also go through the historical 120-case
+VGA sweep. The ±0,5 ns budget must be met for the project's load models and
+10/10 pF. The load change is verified to alter the model and the full sweep is
+preserved. If nominal analysis already finds a violation, that candidate is
+discarded and the sweep is skipped. Finally, compiled memory images are
+compared using `check_mem_init.py`.
 
-## Ejecución en la DE1-SoC
+## Execution on the DE1-SoC
 
 ```bash
 make frequency-jtag
@@ -171,49 +241,104 @@ make frequency-select ARCH=single_cycle
 make frequency-program ARCH=single_cycle
 ```
 
-`frequency-select` imprime frecuencia, ruta y SHA-256. `frequency-program` verifica y descarga inmediatamente el SOF seleccionado a la FPGA usando JTAG. Muestra la salida de Quartus a medida que avanza y guarda `program.log` en el directorio `programming/` del candidato. El éxito requiere que Quartus confirme `Configuration succeeded`. Para el segmentado, usa `ARCH=pipeline`. Los valores predeterminados son `FREQUENCY_CABLE=DE-SoC` y `FREQUENCY_DEVICE=2`. Si la cadena difiere, usa los valores que indica `make frequency-jtag`.
+`frequency-select` prints frequency, path, and SHA-256. `frequency-program`
+verifies and immediately downloads the selected SOF to the FPGA using JTAG.
+It shows Quartus output as it progresses and saves `program.log` in the
+candidate's `programming/` directory. Success requires Quartus to confirm
+`Configuration succeeded`. For the pipelined design, use `ARCH=pipeline`. The
+defaults are `FREQUENCY_CABLE=DE-SoC` and `FREQUENCY_DEVICE=2`. If the chain
+differs, use the values indicated by `make frequency-jtag`.
 
-Usa `frequency-observe` una vez por arquitectura. Completa los arranques que falten hasta llegar a dos observaciones válidas. Cada arranque vuelve a descargar el SOF y guarda su propio log bajo `boots/`. Si interrumpes el comando, los arranques ya registrados se reutilizan al repetirlo.
+Use `frequency-observe` once per architecture. Complete the missing boots
+until there are two valid observations. Each boot re-downloads the SOF and
+saves its own log under `boots/`. If you interrupt the command, boots already
+recorded are reused when you repeat it.
 
-1. Conecta VGA y pon la placa en RUN. Mantén KEY[0] presionado **antes de ejecutar** `make frequency-observe ARCH=single_cycle`. Mantén KEY[0] hasta que Quartus confirme la configuración. La descarga inicializa las memorias.
-2. Con la programación terminada, suelta KEY[0] una vez y confirma en la terminal que se mantuvo presionado durante la descarga. Deja STEP y LOAD sin accionar. Espera que se estabilice VGA y confirma `HALTED=1`.
-3. Lee `CyclesToPass`, `InstrToPass` y el estado de salida en la tabla de registros. Para CoreMark se lee x5/t0. Para los sintéticos se lee x10/a0, que conserva el valor escrito en `tohost`. Introduce el prefijo `0x` en lecturas hexadecimales, incluso cuando solo contienen dígitos. El estado de salida 1 y los contadores exactos son necesarios para aceptar. Consulta [el protocolo de CoreMark](coremark_physical_crc.md).
-4. Si falta un arranque, la terminal te pide mantener KEY[0] presionado de nuevo y pulsar Enter para programar el siguiente. Al completar el monociclo, ejecuta `make frequency-observe ARCH=pipeline`. Usa `FREQUENCY_CAPTURE=RUTA` para archivar una foto. Si registras varias fotos en una misma sesión, actualiza el archivo con la captura del arranque en curso antes de terminar de introducir sus lecturas. Un fallo funcional exige dos lecturas coincidentes, revisadas y acompañadas de capturas.
-5. Ejecuta `make frequency-report` para validar las lecturas de ambos arranques y actualizar el informe. Usa `make frequency-status` para ver el estado parcial.
+1. Connect VGA and put the board in RUN. Hold KEY[0] **before running**
+   `make frequency-observe ARCH=single_cycle`. Hold KEY[0] until Quartus
+   confirms configuration. The download initializes the memories.
+2. Once programming is finished, release KEY[0] once and confirm in the
+   terminal that it was held during the download. Leave STEP and LOAD untouched.
+   Wait for VGA to stabilize and confirm `HALTED=1`.
+3. Read `CyclesToPass`, `InstrToPass`, and the exit status in the register table.
+   For CoreMark read x5/t0. For the synthetic programs read x10/a0, which holds
+   the value written to `tohost`. Prefix `0x` to hexadecimal readings, even when
+   they contain only digits. Exit status 1 and the exact counters are required
+   for acceptance. See [the CoreMark protocol](coremark_physical_crc.md).
+4. If a boot is missing, the terminal asks you to hold KEY[0] again and press
+   Enter to program the next one. Once the single-cycle design is complete, run
+   `make frequency-observe ARCH=pipeline`. Use `FREQUENCY_CAPTURE=RUTA` to
+   archive a photo. If you record several photos in one session, update the
+   file with the capture of the current boot before finishing entering its
+   readings. A functional failure requires two matching readings, reviewed and
+   accompanied by captures.
+5. Run `make frequency-report` to validate the readings from both boots and
+   update the report. Use `make frequency-status` to see the partial status.
 
-Para la semilla 1 de CoreMark se esperan 627612883 ciclos en el monociclo (`0x25689cd3`), 802319745 en el segmentado (`0x2fd26d81`) y 627612849 instrucciones retiradas en ambos (`0x25689cb1`). La espera y la transcripción requieren un operador con acceso físico a la consola VGA. La programación, validación de evidencia y generación del informe se automatizan.
+For CoreMark seed 1, 627612883 cycles are expected in the single-cycle design
+(`0x25689cd3`), 802319745 in the pipelined one (`0x2fd26d81`), and 627612849
+retired instructions in both (`0x25689cb1`). Waiting and transcription require
+an operator with physical access to the VGA console. Programming, evidence
+validation, and report generation are automated.
 
-## Resultados y ampliación
+## Results and extension
 
-`results/frequency_campaign/<id>/` contiene el manifiesto de campaña, estado, entradas congeladas, proyectos e informes. Cada candidato guarda sus intentos bajo `c/<programa>/<arquitectura>/s<semilla>/<MHz>/a<N>/`. El manifiesto de intento registra entradas, versión, cocientes de PLL, SOF y SHA-256, cierre temporal y motivo de decisión. Los arranques se registran dentro de `boots/`. `reports/candidates.csv` muestra ambos relojes nominales donde hay evidencia ajustada, Fmax, holguras y estado físico. `reports/report.json` muestra únicamente métricas obtenidas de candidatos seleccionados y observaciones físicas verificadas. Los resultados de esta campaña se guardan fuera de las rutas históricas.
+`results/frequency_campaign/<id>/` contains the campaign manifest, status,
+frozen inputs, projects, and reports. Each candidate keeps its attempts under
+`c/<programa>/<arquitectura>/s<semilla>/<MHz>/a<N>/`. The attempt manifest
+records inputs, version, PLL ratios, SOF and SHA-256, timing closure, and
+decision reason. Boots are recorded under `boots/`. `reports/candidates.csv`
+shows both nominal clocks where adjusted evidence exists, Fmax, slacks, and
+physical status. `reports/report.json` shows only metrics obtained from
+selected candidates and verified physical observations. The results of this
+campaign are stored outside the historical paths.
 
-El informe calcula CPI, IPC, tiempo nominal (C/f) e instrucciones por segundo. Empareja los tiempos por programa y semilla con el mismo ELF, calcula (S=T_m/T_s), (K=C_s/C_m) y (F=f_s/f_m), y resume las aceleraciones y la dispersión de frecuencias entre semillas. Considera empate (|S-1|\le 10^{-9}). La regla descriptiva requiere (\bar S-s>1) en al menos tres cargas, con todos los 25 pares disponibles. Las tablas parciales no emiten una conclusión para la hipótesis.
+The report computes CPI, IPC, nominal time (C/f), and instructions per second.
+It pairs times by program and seed with the same ELF, computes (S=T_m/T_s),
+(K=C_s/C_m), and (F=f_s/f_m), and summarizes speedups and frequency dispersion
+across seeds. It considers a tie (|S-1|\le 10^{-9}). The descriptive rule
+requires (\bar S-s>1) in at least three workloads, with all 25 pairs available.
+Partial tables do not issue a conclusion for the hypothesis.
 
-Para ampliar el piloto a las cinco cargas con la semilla 1:
+To extend the pilot to the five workloads with seed 1:
 
 ```bash
-make frequency-init FREQUENCY_ID=fc-seed1 FREQUENCY_PROGRAMS="coremark raw_stress load_use_stress branch_stress m_ext_stress"
-make frequency-search FREQUENCY_ID=fc-seed1 FREQUENCY_REUSE_FROM=fc-pilot
-make frequency-progress FREQUENCY_ID=fc-seed1
-make frequency-status FREQUENCY_ID=fc-seed1
-make frequency-observe-all FREQUENCY_ID=fc-seed1
-make frequency-report FREQUENCY_ID=fc-seed1
+make frequency-init FREQUENCY_ID=mi-campana FREQUENCY_PROGRAMS="coremark raw_stress load_use_stress branch_stress m_ext_stress"
+make frequency-search FREQUENCY_ID=mi-campana FREQUENCY_REUSE_FROM=mi-piloto
+make frequency-progress FREQUENCY_ID=mi-campana
+make frequency-status FREQUENCY_ID=mi-campana
+make frequency-observe-all FREQUENCY_ID=mi-campana
+make frequency-report FREQUENCY_ID=mi-campana
 ```
 
-`frequency-progress` lee los manifiestos y permite consultar la búsqueda sin repetir las comprobaciones de integridad. Para un estado auditado, usa `frequency-status`. La búsqueda conserva los candidatos reutilizados y los arranques auditados del piloto si coinciden las entradas, la versión, las frecuencias y el SOF. Los manifiestos y lecturas originales se archivan junto con la evidencia importada. El objetivo `frequency-observe-all` omite combinaciones ya validadas y las que aún requieren búsqueda temporal. Pide preparar KEY[0] antes de programar cada combinación y puede reanudarse repitiendo el comando. Cada ejecución de placa sigue requiriendo un operador para el reinicio y las lecturas.
+`frequency-progress` reads the manifests and allows querying the search without
+repeating integrity checks. For an audited status, use `frequency-status`. The
+search preserves reused candidates and audited boots from the pilot if inputs,
+version, frequencies, and SOF match. Original manifests and readings are
+archived along with the imported evidence. The `frequency-observe-all` target
+skips combinations already validated and those that still require timing
+search. It asks to prepare KEY[0] before programming each combination and can be
+resumed by repeating the command. Each board run still requires an operator for
+the reset and the readings.
 
-Para programar o capturar una sola combinación usa `ARCH`, `PROGRAM` y, si corresponde, `FREQUENCY_SEED`. La ampliación a las semillas 2–5 requiere otro manifiesto y una ejecución autorizada aparte.
+To program or capture a single combination use `ARCH`, `PROGRAM`, and, if
+applicable, `FREQUENCY_SEED`. Extending to seeds 2–5 requires another manifest
+and a separate authorized run.
 
-## Contraste con la campaña física original
+## Comparison with the original physical campaign
 
-Las cifras se verificaron tomando la última observación aceptada por programa, arquitectura y semilla, enlazando cada fila con su manifiesto de réplica y la tabla de Fmax del modelo lento a 85 °C. Cada CSV de CoreMark contiene una recaptura que comparte semilla con otra fila. Así se obtienen 25 implementaciones por arquitectura y 25 pares en total.
+The figures were verified by taking the last accepted observation per program,
+architecture, and seed, linking each row to its replica manifest and the
+slow-model Fmax table at 85 °C. Each CoreMark CSV contains a recapture that
+shares a seed with another row. This yields 25 implementations per architecture
+and 25 pairs in total.
 
-| Arquitectura | Fmax restringida mínima | Media | Máxima | CoreMark semilla 1 |
+| Architecture | Minimum constrained Fmax | Mean | Maximum | CoreMark seed 1 |
 |---|---:|---:|---:|---:|
-| Monociclo | 43,60 | 45,3348 | 47,47 | 45,03 |
-| Segmentado | 55,62 | 59,7468 | 61,81 | 59,82 |
+| Single-cycle | 43,60 | 45,3348 | 47,47 | 45,03 |
+| Pipelined | 55,62 | 59,7468 | 61,81 | 59,82 |
 
-| Carga | Ciclos segmentado/monociclo | Aceleración nominal original | Proyección histórica a Fmax |
+| Workload | Pipelined/single-cycle cycles | Original nominal speedup | Historical projection to Fmax |
 |---|---:|---:|---:|
 | raw_stress | 1,1271 | 1,1091 | 1,1700 |
 | load_use_stress | 1,8899 | 0,6614 | 0,6978 |
@@ -221,4 +346,7 @@ Las cifras se verificaron tomando la última observación aceptada por programa,
 | m_ext_stress | 1,0281 | 1,2159 | 1,2827 |
 | coremark | 1,2784 | 0,9778 | 1,0307 |
 
-Los CSV históricos conservan el reloj nominal original de 40 y 50 MHz. Para regenerar su informe estricto se debe usar la revisión histórica que corresponde a las huellas originales ya que el informe estricto comprueba la coincidencia con el RTL del checkout.
+The historical CSVs keep the original nominal clock of 40 and 50 MHz. To
+regenerate their strict report, the historical revision corresponding to the
+original fingerprints must be used, since the strict report checks the match
+with the RTL of the checkout.

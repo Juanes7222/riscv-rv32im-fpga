@@ -1,57 +1,57 @@
-# Estado de la revisión corregida
+# Status of the corrected revision
 
-La corrección funcional está documentada en
-[ADR 061](decisions/061_precise_synchronous_exceptions.md). Se aprobaron
-268 pruebas sin fallos ni casos omitidos, incluidos los 60 programas de
-`riscv-tests` en cada arquitectura. La unidad compartida de excepciones
-y la retención de consumidores de resultados CSR resuelven los casos
-antes registrados como fallos esperados. El alcance sigue limitado a
-las condiciones ejecutadas y al entorno de modo máquina implementado.
+The functional fix is documented in
+[ADR 061](decisions/061_precise_synchronous_exceptions.md). 268 tests passed
+with no failures or skipped cases, including the 60 programs of
+`riscv-tests` on each architecture. The shared exception unit
+and the retention of CSR result consumers resolve the cases
+previously recorded as expected failures. The scope remains limited to
+the conditions executed and the implemented machine-mode environment.
 
-Se completaron cinco compilaciones por arquitectura para caracterizar el
-RTL corregido, con CoreMark de 2000 iteraciones como imagen de memoria.
-Las diez aprobaron el análisis nominal de temporización. Se regeneraron
-y aprobaron los seis programas de simulación por arquitectura, con
-comparación de registros, memoria e instrucciones frente al modelo.
+Five builds per architecture were completed to characterize the
+corrected RTL, with CoreMark of 2000 iterations as the memory image.
+All ten passed the nominal timing analysis. The six simulation programs
+per architecture were regenerated and passed, with
+comparison of registers, memory, and instructions against the model.
 
-Las lecturas físicas de revisiones anteriores no validan estas fuentes.
-La campaña física pendiente debe ejecutar cinco compilaciones del mismo
-RTL con semillas distintas por programa y arquitectura, conforme al
-anteproyecto. Se requieren 50 observaciones en total.
+Physical readings from previous revisions do not validate these sources.
+The pending physical campaign must run five builds of the same
+RTL with different seeds per program and architecture, in accordance with
+the proposal. A total of 50 observations is required.
 
-El plan puede generarse sin acceder a la placa.
+The plan can be generated without accessing the board.
 
 ```sh
 .venv/bin/python3 scripts/measure_replica_campaign.py
 ```
 
-La sesión física requiere la tarjeta encendida y una persona que lea
-la consola VGA. La cadena RISC-V, Quartus y el entorno del proyecto
-deben estar en `PATH`.
+The physical session requires the board powered on and a person reading
+the VGA console. The RISC-V toolchain, Quartus, and the project environment
+must be on `PATH`.
 
 ```sh
 .venv/bin/python3 scripts/measure_replica_campaign.py --capture
 ```
 
-Cada semilla se compila, se verifica y se programa antes de su lectura.
-Se registran el estado `HALTED`, los contadores y el estado de salida
-CRC de CoreMark. Para valores hexadecimales debe utilizarse `0x` al
-introducirlos. Las observaciones se vinculan con el ejecutable, el
-bitstream, la semilla y los informes de memoria y temporización.
-Las compilaciones incompletas se archivan antes de regenerarse.
+Each seed is compiled, verified, and programmed before being read.
+The `HALTED` status, the counters, and the CoreMark CRC output status
+are recorded. For hexadecimal values, `0x` must be used when
+entering them. Observations are linked to the executable, the
+bitstream, the seed, and the memory and timing reports.
+Incomplete builds are archived before being regenerated.
 
-La comprobación de completitud no accede a la placa.
+The completeness check does not access the board.
 
 ```sh
 .venv/bin/python3 scripts/measure_replica_campaign.py --check
 ```
 
-El generador estricto de informes utiliza ese mismo control. No acepta
-cinco lecturas de una sola semilla como sustituto de cinco compilaciones.
-El auxiliar `measure_physical_repetitions.py` estudia reinicios del mismo
-bitstream y tiene un propósito distinto.
+The strict report generator uses that same check. It does not accept
+five readings from a single seed as a substitute for five builds.
+The helper `measure_physical_repetitions.py` studies restarts of the same
+bitstream and serves a different purpose.
 
-Una vez completada la campaña física se deben consolidar sus resultados
-por programa y semilla y actualizar la comparación del manuscrito. Las
-proyecciones de frecuencia máxima y los tiempos físicos deben permanecer
-identificables por separado.
+Once the physical campaign is complete, its results must be consolidated
+by program and seed and the comparison in the manuscript updated. The
+maximum-frequency projections and the physical timings must remain
+identifiable separately.

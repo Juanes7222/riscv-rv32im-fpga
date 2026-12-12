@@ -1,68 +1,68 @@
-# ADR 061. Excepciones síncronas y dependencias de resultados CSR
+# ADR 061. Synchronous exceptions and CSR result dependencies
 
-Estado aceptado el 17 de noviembre de 2026 para la revisión corregida.
+Status accepted on 17 November 2026 for the corrected revision.
 
-## Evidencia
+## Evidence
 
-La campaña anterior aprobaba 37 programas de `rv32ui` y ocho de `rv32um`
-por arquitectura. Los envoltorios de `rv32mi` reconocían siete fallos
-esperados en monociclo y ocho en segmentada. Ese reconocimiento permitía
-que la suite terminara sin fallos inesperados, pero no demostraba
-corrección de esos comportamientos.
+The previous campaign passed 37 programs of `rv32ui` and eight of `rv32um`
+per architecture. The `rv32mi` wrappers recognized seven expected failures
+in single-cycle and eight in pipeline. That recognition allowed
+the suite to finish without unexpected failures, but it did not demonstrate
+correctness of those behaviors.
 
-Los casos reproducían problemas de codificaciones ilegales, `EBREAK`,
-alineación y una dependencia de datos de un resultado CSR en la
-arquitectura segmentada. El último caso requería esperar el valor
-que la instrucción CSR entrega al banco de registros en WB. No bastaba
-con describirlo como una dependencia entre dos registros CSR.
+The cases reproduced problems with illegal encodings, `EBREAK`,
+alignment, and a data dependency on a CSR result in the
+pipeline architecture. The last case required waiting for the value
+that the CSR instruction delivers to the register file in WB. It was not enough
+to describe it as a dependency between two CSR registers.
 
-## Decisión
+## Decision
 
-Una unidad compartida identifica codificaciones no admitidas y las
-excepciones síncronas implementadas. Se distinguen las causas de dirección
-de instrucción desalineada, instrucción ilegal, punto de interrupción,
-llamada desde máquina y accesos de carga o almacenamiento desalineados.
-Se conservan causa, dirección de la instrucción y valor asociado hasta
-actualizar `mcause`, `mepc` y `mtval`.
+A shared unit identifies unsupported encodings and the
+implemented synchronous exceptions. It distinguishes the causes of misaligned
+instruction address, illegal instruction, breakpoint,
+call from machine mode, and misaligned load or store accesses.
+The cause, instruction address, and associated value are retained until
+`mcause`, `mepc`, and `mtval` are updated.
 
-El entorno implementa exclusivamente modo máquina. `mstatus.MPP` conserva
-ese modo, coherente con los niveles declarados en `misa`. `MRET` restaura
-los bits de habilitación previstos por ese entorno. No se declara soporte
-de usuario ni supervisor.
+The environment implements machine mode exclusively. `mstatus.MPP` retains
+that mode, consistent with the levels declared in `misa`. `MRET` restores
+the enable bits provided by that environment. No user or supervisor support
+is declared.
 
-La instrucción que provoca la excepción no escribe el banco de registros,
-la memoria ni los CSR como una operación ordinaria y no incrementa el
-contador de instrucciones retiradas. El contador de ciclos sí incluye el
-tiempo transcurrido. La segmentada confirma la excepción en WB, descarta
-las instrucciones posteriores e impide que una escritura más joven en MEM
-modifique la memoria o la sombra VGA en el mismo ciclo. La redirección
-tiene prioridad frente a una división más joven, que se cancela.
+The instruction that causes the exception does not write the register file,
+memory, or CSRs as an ordinary operation and does not increment the
+retired-instruction counter. The cycle counter does include the
+elapsed time. The pipeline confirms the exception in WB, discards
+subsequent instructions, and prevents a younger write in MEM from
+modifying memory or the VGA shadow in the same cycle. Redirection
+takes priority over a younger division, which is cancelled.
 
-Los resultados CSR se consideran disponibles en WB. Se retienen los
-consumidores mientras la instrucción productora permanece en EX o MEM.
-El monitor de `tohost` aplica la misma validez que la escritura efectiva
-de memoria para ignorar una escritura descartada por la redirección.
+CSR results are considered available in WB. Consumers are held
+while the producing instruction remains in EX or MEM.
+The `tohost` monitor applies the same validity as the effective memory
+write in order to ignore a write discarded by redirection.
 
-## Comprobación y límites
+## Verification and limits
 
-Los 15 programas de `rv32mi` deben aprobar realmente en cada arquitectura.
-Se eliminaron las condiciones que aceptaban sus fallos como resultado
-esperado. Nueve pruebas dirigidas por arquitectura comprueban la causa,
-`mepc`, `mtval`, la ausencia de efectos indebidos y los conflictos de una
-excepción anterior con una división o una escritura a `tohost` posterior.
-Se ejecutan además las suites completas de regresión.
+The 15 `rv32mi` programs must actually pass on each architecture.
+Conditions that accepted their failures as an expected result
+were removed. Nine directed tests per architecture check the cause,
+`mepc`, `mtval`, the absence of undue effects, and conflicts of an
+earlier exception with a later division or `tohost` write.
+The full regression suites are also run.
 
-Superar esos programas no demuestra conformidad exhaustiva con la
-arquitectura privilegiada. No se implementa una comprobación completa
-de permisos o existencia de todos los CSR ni se amplían aquí los
-contadores arquitectónicos. Las pruebas de modos no disponibles pueden
-omitir sus secuencias conforme a `misa` y `mstatus`.
+Passing those programs does not demonstrate exhaustive compliance with the
+privileged architecture. A complete check of permissions or the existence of
+all CSRs is not implemented, nor are the architectural
+counters expanded here. Tests for unavailable modes may
+omit their sequences in accordance with `misa` and `mstatus`.
 
-## Consecuencias experimentales
+## Experimental consequences
 
-Los informes y lecturas de la revisión anterior se conservan como evidencia
-histórica. No validan el RTL corregido. Se deben regenerar las cinco
-compilaciones por arquitectura, los conteos de los programas y las
-observaciones físicas antes de sustituir la comparación de desempeño.
-Cinco semillas físicas de implementación y cinco ejecuciones repetidas
-en placa representan fuentes distintas de variación.
+The reports and readings from the previous revision are retained as historical
+evidence. They do not validate the corrected RTL. The five
+builds per architecture, the program counts, and the
+physical observations must be regenerated before replacing the performance
+comparison. Five physical implementation seeds and five repeated runs
+on the board represent distinct sources of variation.

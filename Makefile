@@ -114,6 +114,8 @@ help:
 		"  clean-replicas-all Remove replica results for both archs" \
 		"  free-space         Delete regenerable Quartus scratch under results/" \
 		"                     (keeps manifests, reports, SOFs and all evidence)" \
+		"  clean-deep         Delete git-ignored local artifacts after confirmation" \
+		"                     (build, campaigns, archive, synthesis; keeps tracked files)" \
 		"" \
 		"Thesis" \
 		"  thesis             Automated campaign (synthesis, verification," \

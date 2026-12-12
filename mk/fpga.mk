@@ -302,6 +302,14 @@ free-space:
 	@echo "Kept manifests, timing reports, SOFs, memory .mif and all sealed evidence."
 
 
+.PHONY: clean-deep
+clean-deep:
+	@read -r -p "Delete ignored local artifacts (build, results/frequency_campaign, results/archive, synthesis)? [y/N] " a; \
+	case "$$a" in [yY]*) ;; *) echo "Aborted."; exit 0;; esac; \
+	git clean -fdXq -- build results/frequency_campaign results/archive synthesis; \
+	echo "Ignored local artifacts removed; tracked sources and results kept."
+
+
 .PHONY: rebuild
 rebuild: clean
 	@$(MAKE) build
