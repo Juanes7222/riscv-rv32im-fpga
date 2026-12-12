@@ -21,8 +21,7 @@ the effect of pipelining. The result may be negative or depend on the workload.
 There is no need to redesign the processor to force a pipeline win.
 
 This review does not change RTL, scripts, or the original measurements. The
-author's new capture was added to the history and confirms the consistency of
-retirement.
+author's new capture was added to the history and confirms retirement consistency.
 
 ## 1. Evidence already improved and usable
 
@@ -162,9 +161,8 @@ The paired projections at maximum frequency show:
 These are projections from synthesis and simulation cycles, not physical runs
 at maximum frequency. They do not contradict the slight physical disadvantage
 at 40/50 MHz. For both CoreMark cases the mean minus deviation does not exceed
-one; that descriptive rule does not establish a robust improvement and is not a
-confidence interval. These scenarios should not be mixed into a single
-conclusion.
+one; that descriptive rule does not establish a robust improvement and is not
+a confidence interval. These scenarios should not be mixed into a single conclusion.
 
 ## 4. The final document does not yet represent this campaign
 

@@ -107,7 +107,7 @@ make frequency-export FREQUENCY_ID=mi-campana FREQUENCY_LATEX=pdflatex.exe
 `academic/` directory holds the consolidated set with its SHA-256 manifest,
 CSVs of observations, candidates and pairs, LaTeX and PGFPlots sources, and
 `preview.tex`. It can be copied to another machine and validated with
-`make frequency-verify FREQUENCY_PORTABLE=1 FREQUENCY_OUTPUT=/ruta/del/paquete`.
+`make frequency-verify FREQUENCY_PORTABLE=1 FREQUENCY_OUTPUT=/path/to/package`.
 Without the portable option, the campaign's original evidence is also checked.
 To compile with TeX Live, use `FREQUENCY_LATEX=pdflatex`. With MiKTeX on WSL,
 the export directory must be on a path visible from Windows. The export keeps
@@ -267,7 +267,7 @@ recorded are reused when you repeat it.
    for acceptance. See [the CoreMark protocol](coremark_physical_crc.md).
 4. If a boot is missing, the terminal asks you to hold KEY[0] again and press
    Enter to program the next one. Once the single-cycle design is complete, run
-   `make frequency-observe ARCH=pipeline`. Use `FREQUENCY_CAPTURE=RUTA` to
+   `make frequency-observe ARCH=pipeline`. Use `FREQUENCY_CAPTURE=PATH` to
    archive a photo. If you record several photos in one session, update the
    file with the capture of the current boot before finishing entering its
    readings. A functional failure requires two matching readings, reviewed and
@@ -285,7 +285,7 @@ validation, and report generation are automated.
 
 `results/frequency_campaign/<id>/` contains the campaign manifest, status,
 frozen inputs, projects, and reports. Each candidate keeps its attempts under
-`c/<programa>/<arquitectura>/s<semilla>/<MHz>/a<N>/`. The attempt manifest
+`c/<program>/<architecture>/s<seed>/<MHz>/a<N>/`. The attempt manifest
 records inputs, version, PLL ratios, SOF and SHA-256, timing closure, and
 decision reason. Boots are recorded under `boots/`. `reports/candidates.csv`
 shows both nominal clocks where adjusted evidence exists, Fmax, slacks, and

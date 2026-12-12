@@ -37,11 +37,11 @@ generating and checking the package.
 
 ```sh
 .venv/bin/python3 scripts/generate_reports.py \
-  --results-dir /ruta/mediciones --verification-dir /ruta/cocotb \
+  --results-dir /path/measurements --verification-dir /path/cocotb \
   --output-dir build/reports/mis-datos
 
 .venv/bin/python3 scripts/generate_reports.py --check \
-  --results-dir /ruta/mediciones --verification-dir /ruta/cocotb \
+  --results-dir /path/measurements --verification-dir /path/cocotb \
   --output-dir build/reports/mis-datos
 ```
 

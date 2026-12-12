@@ -56,6 +56,6 @@ When running the measurer directly, frequency is taken first from
 missing. The campaign can also pass `--fmax-csv` explicitly.
 
 Each run keeps the full log next to its CSVs, XML, and JSON evidence:
-`results/benchmark_<programa>_<arquitectura>.log`. Simulator warnings must be
+`results/benchmark_<program>_<architecture>.log`. Simulator warnings must be
 interpreted together with the test result: warnings about partial support for
 `unique case` are not equivalent to the `missing CRC record` failure.

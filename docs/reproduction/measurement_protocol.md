@@ -37,14 +37,14 @@ The same value frozen in silicon is what the VGA console shows, and a testbench 
 1. Functional verification of both architectures (cocotb suites and `riscv-tests`). A program that fails verification is not measured.
 2. Synthesis of the five replicas of each treatment (see `synthesis_protocol.md`).
 3. CPI measurement in simulation with the processor counters, with register, memory, and count comparison against the Python model when VALIDATION_REFERENCE=1. The original historical record does not include this validation for all benchmarks.
-4. Calculation of each replica's throughput as $F_{\max,i}/\mathrm{CPI}$ and of the timing speedup as the mean of T_monociclo/T_pipeline paired by index; T = ciclos/(frecuencia en MHz × 10^6). Pairing is descriptive and does not guarantee lower variance.
+4. Calculation of each replica's throughput as $F_{\max,i}/\mathrm{CPI}$ and of the timing speedup as the mean of T_single_cycle/T_pipeline paired by index; T = cycles/(frequency in MHz × 10^6). Pairing is descriptive and does not guarantee lower variance.
 5. Descriptive analysis: mean, sample standard deviation, and coefficient of variation.
 
 ## 5. Response variables
 
 | Variable | Formula | Source |
 |---|---|---|
-| CPI | $\mathrm{ciclos}/\mathrm{instrucciones}$ | processor counters |
+| CPI | $\mathrm{cycles}/\mathrm{instructions}$ | processor counters |
 | IPC | $1/\mathrm{CPI}$ | derived |
 | Throughput | $F_{\max}/\mathrm{CPI}$ | Timing Analyzer and counters |
 | Fmax | Timing Analyzer, Slow 85 °C model | Quartus |
