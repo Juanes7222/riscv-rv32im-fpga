@@ -112,6 +112,8 @@ help:
 		"  clean-all          Remove synthesis artifacts for both archs" \
 		"  clean-replicas     Remove replica results for ARCH" \
 		"  clean-replicas-all Remove replica results for both archs" \
+		"  free-space         Delete regenerable Quartus scratch under results/" \
+		"                     (keeps manifests, reports, SOFs and all evidence)" \
 		"" \
 		"Thesis" \
 		"  thesis             Automated campaign (synthesis, verification," \

@@ -293,6 +293,15 @@ clean-replicas:
 	@echo "[$(ARCH)] Replica results removed."
 
 
+# Only db/*.mif are sealed evidence; the rest is regenerable Quartus scratch.
+.PHONY: free-space
+free-space:
+	@echo "Removing regenerable Quartus scratch under results/..."
+	@find results -type d -name incremental_db -prune -exec rm -rf {} +
+	@find results -type d -name db -prune -exec sh -c 'find "$$1" -type f ! -name "*.mif" -delete' _ {} +
+	@echo "Kept manifests, timing reports, SOFs, memory .mif and all sealed evidence."
+
+
 .PHONY: rebuild
 rebuild: clean
 	@$(MAKE) build
