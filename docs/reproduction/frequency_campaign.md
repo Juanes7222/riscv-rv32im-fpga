@@ -85,7 +85,7 @@ candidates produced and monitor the unit with the plan. A run on Linux/WSL and
 a native Windows run in parallel fall outside the publication protocol and
 JTAG locking.
 
-Seed 1 recorded medians of 250 s for Quartus, 7,7 s for nominal TimeQuest
+Seed 1 recorded medians of 250 s for Quartus, 7.7 s for nominal TimeQuest
 and 85 s for the VGA sweep after passing nominal analysis. The flow records
 operator and board time separately for new boots. `sessions/*.json` records
 elapsed time and wait per candidate. `data/results.json` includes accumulated
@@ -227,7 +227,7 @@ the single-cycle design. Fmax and constrained Fmax of the CPU clock are kept
 for each model that publishes them. Slacks and coverage decide acceptance.
 
 Candidates that pass nominal analysis also go through the historical 120-case
-VGA sweep. The ±0,5 ns budget must be met for the project's load models and
+VGA sweep. The ±0.5 ns budget must be met for the project's load models and
 10/10 pF. The load change is verified to alter the model and the full sweep is
 preserved. If nominal analysis already finds a violation, that candidate is
 discarded and the sweep is skipped. Finally, compiled memory images are
@@ -335,16 +335,16 @@ and 25 pairs in total.
 
 | Architecture | Minimum constrained Fmax | Mean | Maximum | CoreMark seed 1 |
 |---|---:|---:|---:|---:|
-| Single-cycle | 43,60 | 45,3348 | 47,47 | 45,03 |
-| Pipelined | 55,62 | 59,7468 | 61,81 | 59,82 |
+| Single-cycle | 43.60 | 45.3348 | 47.47 | 45.03 |
+| Pipelined | 55.62 | 59.7468 | 61.81 | 59.82 |
 
 | Workload | Pipelined/single-cycle cycles | Original nominal speedup | Historical projection to Fmax |
 |---|---:|---:|---:|
-| raw_stress | 1,1271 | 1,1091 | 1,1700 |
-| load_use_stress | 1,8899 | 0,6614 | 0,6978 |
-| branch_stress | 1,5001 | 0,8333 | 0,8791 |
-| m_ext_stress | 1,0281 | 1,2159 | 1,2827 |
-| coremark | 1,2784 | 0,9778 | 1,0307 |
+| raw_stress | 1.1271 | 1.1091 | 1.1700 |
+| load_use_stress | 1.8899 | 0.6614 | 0.6978 |
+| branch_stress | 1.5001 | 0.8333 | 0.8791 |
+| m_ext_stress | 1.0281 | 1.2159 | 1.2827 |
+| coremark | 1.2784 | 0.9778 | 1.0307 |
 
 The historical CSVs keep the original nominal clock of 40 and 50 MHz. To
 regenerate their strict report, the historical revision corresponding to the

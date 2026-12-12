@@ -38,11 +38,11 @@ generating and checking the package.
 ```sh
 .venv/bin/python3 scripts/generate_reports.py \
   --results-dir /path/measurements --verification-dir /path/cocotb \
-  --output-dir build/reports/mis-datos
+  --output-dir build/reports/my-data
 
 .venv/bin/python3 scripts/generate_reports.py --check \
   --results-dir /path/measurements --verification-dir /path/cocotb \
-  --output-dir build/reports/mis-datos
+  --output-dir build/reports/my-data
 ```
 
 ## Data provenance

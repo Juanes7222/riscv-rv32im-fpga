@@ -34,10 +34,10 @@ are slacks of the paths included in the analysis, not averages of five replicas.
 
 | Check | Single-cycle, ns | Pipelined, ns |
 |---|---:|---:|
-| Global setup of constrained paths | 1,895 | 2,807 |
-| Global hold of constrained paths | 0,166 | 0,158 |
-| Inspection bus transfer, 10 ns limit | 4,044 | 4,113 |
-| Minimum pulse width | 0,612 | 0,612 |
+| Global setup of constrained paths | 1.895 | 2.807 |
+| Global hold of constrained paths | 0.166 | 0.158 |
+| Inspection bus transfer, 10 ns limit | 4.044 | 4.113 |
+| Minimum pulse width | 0.612 | 0.612 |
 
 The recovery and removal report found no active paths with the exclusions of
 the reset boundaries. That result is not positive slack and does not replace
@@ -62,7 +62,7 @@ new shared modules. The detailed report of an already-timed implementation is
 obtained with absolute paths:
 
 ```text
-quartus_sta -t synthesis/report_physical_timing.tcl <directorio-del-proyecto> <directorio-de-informes>
+quartus_sta -t synthesis/report_physical_timing.tcl <project-dir> <report-dir>
 ```
 
 The reports from this revision are kept in

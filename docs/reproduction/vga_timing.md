@@ -39,7 +39,7 @@ export the timing loads into the projects.
   temperature.
 - `baseline.csv`: global checks of the nominal project. A recovery/removal
   analysis with no paths is not equivalent to positive margin.
-- `summary.csv` and `summary.json`: minimums per scenario with ±0,5 ns, highest
+- `summary.csv` and `summary.json`: minimums per scenario with ±0.5 ns, highest
   budget tried that passes, and approximate linear zero-margin threshold.
   That threshold is an estimate of the fixed model, not a measured board delay.
 - `board_model.txt`: explicit project parameters; the absence of an assignment
@@ -48,7 +48,7 @@ export the timing loads into the projects.
   `manifest.json`: traceability and integrity verification.
 
 The capacitive scenarios are 10/20 pF hypotheses, not limits guaranteed by the
-manufacturer. The nominal ±0,5 ns budget is also a hypothesis. Sensitivity keeps
+manufacturer. The nominal ±0.5 ns budget is also a hypothesis. Sensitivity keeps
 the project's other board-model parameters and does not represent a complete
 distributed trace extraction. A favorable scenario must not be chosen to hide
 violations in another.
@@ -68,5 +68,5 @@ violations in another.
 An instrumental capture or a trace model would allow extending that evidence.
 Without them, the result remains a conditional timing analysis and a functional
 observation under the tested conditions. The DAC requirements are taken from its
-datasheet, not attributed to the experimental procedure, nor is ±0,5 ns presented
+datasheet, not attributed to the experimental procedure, nor is ±0.5 ns presented
 as Terasic data.
